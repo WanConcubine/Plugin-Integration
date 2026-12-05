@@ -448,7 +448,7 @@ kits:
   enabled: true
   definitions:
     starter:
-      permission: pi.kit.starter
+      permission: ""      # 留空 = 所有玩家；填节点需权限提供者（LuckPerms）生效
       cooldown: 24h
       items:
         - "minecraft:stone_sword 1"
@@ -460,15 +460,29 @@ leaderboards:
 
 **命令**
 
-- `/pi tools motd [set]`
-- `/pi tools maintenance <on|off>`
-- `/pi tools invsee <player>`、`/pi tools enderchest <player>`
-- `/pi tools kit give <kit> [player]`、`/pi tools kit list`
-- `/pi tools top <economy|claim> [page]`
+- 玩家：`/kit <name>`（按 `kits.definitions.<name>.permission` 与冷却）
+- 管理：`/pi tools motd`、`/pi tools motd set "<line1>" ["<line2>"]`
+- 管理：`/pi tools maintenance <on|off>`
+- 管理：`/pi tools invsee <player>`、`/pi tools enderchest <player>`
+- 管理：`/pi tools kit give <kit> [player]`、`/pi tools kit list`
+- 管理：`/pi tools top <economy|claim> [page]`
+
+**数据**
+
+- `pi_tools_kit_cooldowns`（礼包冷却持久化）；其余配置为主。
 
 **依赖 / 待机**
 
 - 软依赖 placeholders / economy；缺失时相关子功能禁用。
+
+**实现状态（2026-12-05 v1）**
+
+- 已实现：MOTD（双行、热更新、写回 `tools.yml`、重启生效）、维护模式（登录踢出非 OP/`pi.tools.maintenance.bypass`、状态落盘）、`invsee`（默认只读，可配 editable）、`enderchest`（默认只读）、礼包（`/kit` + 冷却持久化 + 管理员 give/list）、经济排行榜。
+- MOTD 通过运行时 `MinecraftServer.setMotd` + `invalidateStatus` 生效，不写 `server.properties`。
+- 背包/末影箱 GUI 默认只读；`editable=true` 时允许直接修改目标在线玩家的对应容器（v1 仅在线目标）。
+- 已由服务端 / RCON / Server List Ping 验证：MOTD 默认/热更新/重启后保持、维护开关与重启保持、`kit list`、经济 top、`tools.yml` 写回、`pi_tools_kit_cooldowns` 建表。
+- 待客户端冒烟：维护模式登录踢出、invsee/enderchest GUI（只读与 editable）、`/kit` 领取与冷却、背包满掉落。
+- `/pi tools top claim` 暂未实现，等待 claims 模块提供排行榜数据。
 
 **验收**
 

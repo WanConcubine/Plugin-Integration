@@ -261,6 +261,34 @@ public final class ConfigService {
                 click_cooldown_ms: 250
                 default_size: 27
                 """);
+        writeIfMissing("tools.yml", """
+                # PI Suite tools
+                motd:
+                  enabled: true
+                  line1: "&a欢迎来到服务器"
+                  line2: "&7请遵守规则"
+                maintenance:
+                  enabled: false
+                  kick_message: "&c服务器维护中"
+                invsee:
+                  enabled: true
+                  editable: false
+                enderchest:
+                  enabled: true
+                  editable: false
+                kits:
+                  enabled: true
+                  definitions:
+                    starter:
+                      permission: ""
+                      cooldown: 24h
+                      items:
+                        - "minecraft:stone_sword 1"
+                        - "minecraft:bread 16"
+                leaderboards:
+                  enabled: true
+                  page_size: 10
+                """);
     }
 
     private void writeIfMissing(String name, String content) {

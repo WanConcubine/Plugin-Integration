@@ -57,6 +57,7 @@
 ```
 /menu <id>
 /balance  /pay <player> <amount>  /baltop  /shop
+/kit <name>
 /claim  /unclaim  /claim list  /claim trust <player>  /claim flag <flag> <value>
 /msg <player> <text>  /reply <text>  /nick <name>
 /login <password>  /register <password> <password>  /logout  /changepassword <old> <new>

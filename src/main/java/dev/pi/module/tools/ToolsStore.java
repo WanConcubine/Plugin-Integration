@@ -1,0 +1,67 @@
+package dev.pi.module.tools;
+
+import dev.pi.api.storage.Storage;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+public final class ToolsStore {
+
+    private final Storage.StorageNamespace namespace;
+    private final String cooldowns;
+
+    public ToolsStore(Storage.StorageNamespace namespace) {
+        this.namespace = namespace;
+        this.cooldowns = namespace.table("kit_cooldowns");
+    }
+
+    public CompletableFuture<Void> init() {
+        return namespace.execute("""
+                        CREATE TABLE IF NOT EXISTS %s (
+                            player_uuid TEXT NOT NULL,
+                            kit         TEXT NOT NULL,
+                            until       BIGINT NOT NULL,
+                            PRIMARY KEY (player_uuid, kit)
+                        )
+                        """.formatted(cooldowns))
+                .thenCompose(ignored -> namespace.execute("""
+                        CREATE TABLE IF NOT EXISTS pi_schema_version (
+                            module TEXT PRIMARY KEY,
+                            version INTEGER NOT NULL,
+                            applied_at INTEGER NOT NULL
+                        )
+                        """))
+                .thenCompose(ignored -> namespace.execute(
+                        "INSERT OR IGNORE INTO pi_schema_version(module, version, applied_at) VALUES('tools', 1, ?)",
+                        System.currentTimeMillis()))
+                .thenApply(ignored -> null);
+    }
+
+    public Map<String, Long> loadCooldowns() {
+        List<Storage.Row> rows = namespace.query(
+                "SELECT player_uuid, kit, until FROM " + cooldowns).join();
+        Map<String, Long> result = new HashMap<>();
+        for (Storage.Row row : rows) {
+            result.put(key(row.getString("player_uuid"), row.getString("kit")), row.getLong("until"));
+        }
+        return result;
+    }
+
+    public void setCooldown(UUID player, String kit, long until) {
+        namespace.execute(
+                "INSERT INTO " + cooldowns + "(player_uuid, kit, until) VALUES(?,?,?)"
+                        + " ON CONFLICT(player_uuid, kit) DO UPDATE SET until=excluded.until",
+                player.toString(), kit, until).join();
+    }
+
+    public void deleteExpired(long now) {
+        namespace.execute("DELETE FROM " + cooldowns + " WHERE until < ?", now).join();
+    }
+
+    public static String key(String player, String kit) {
+        return player + ":" + kit;
+    }
+}

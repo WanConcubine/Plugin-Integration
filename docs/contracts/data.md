@@ -206,7 +206,17 @@ CREATE TABLE pi_auth_sessions (
 
 ## 9. 工具（tools）
 
-- kits、motd、maintenance 等以配置为主；不建表。
+- kits、motd、maintenance 以配置为主；礼包冷却落表。
+
+```sql
+CREATE TABLE pi_tools_kit_cooldowns (
+    player_uuid TEXT NOT NULL,
+    kit         TEXT NOT NULL,
+    until       BIGINT NOT NULL,
+    PRIMARY KEY (player_uuid, kit)
+);
+```
+
 - 排行榜：v1 基于经济余额查询；自定义计数（如击杀）后续版本再建表。
 
 ## 10. 迁移

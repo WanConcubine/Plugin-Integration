@@ -114,10 +114,14 @@ public final class CommandsModule implements PiModule {
             message(from, "跨世界传送已禁用");
             return;
         }
-        teleport.request(mover, destination.serverLevel(),
+        boolean started = teleport.request(mover, destination.serverLevel(),
                 destination.getX(), destination.getY(), destination.getZ(),
                 destination.getYRot(), destination.getXRot(),
                 "tpa", settings.tpaWarmup(), settings.tpaCooldown(), true);
+        if (!started) {
+            message(target, "传送未能开始（可能在冷却中）");
+            return;
+        }
         message(target, "已接受传送请求");
     }
 
