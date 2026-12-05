@@ -168,6 +168,12 @@ CREATE TABLE pi_chat_mutes (
     by_uuid       TEXT,
     created_at    BIGINT NOT NULL
 );
+
+CREATE TABLE pi_chat_nicknames (
+    player_uuid TEXT PRIMARY KEY,
+    nickname    TEXT NOT NULL,
+    updated_at  BIGINT NOT NULL
+);
 ```
 
 ## 8. 认证（auth）

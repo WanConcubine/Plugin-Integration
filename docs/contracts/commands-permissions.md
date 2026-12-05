@@ -26,6 +26,9 @@
 ├── menu
 │   ├── open <menu-id> [player]
 │   └── reload
+├── chat
+│   ├── mute <player> [duration] [reason]
+│   └── unmute <player>
 ├── economy
 │   ├── balance [player]
 │   ├── give <player> <amount>
@@ -58,6 +61,9 @@
 /msg <player> <text>  /reply <text>  /nick <name>
 /login <password>  /register <password> <password>  /logout  /changepassword <old> <new>
 ```
+
+- `/msg` 使用原版命令（不重复注册）；chat 模块通过命令事件执行禁言拦截并追踪 `/reply` 目标。
+- `/reply`、`/nick` 由 chat 模块注册。
 
 ## 2. 权限节点
 

@@ -229,7 +229,8 @@ conditions:
 **配置 `chat.yml`**
 
 ```yaml
-format: "&7[%pi_player_world%] &f%pi_player_name%&7: &f%message%"
+format_enabled: true
+format: "&7[%pi_player_world%] &f%nickname%&7: &f%message%"
 nickname:
   enabled: true
   max_length: 16
@@ -237,31 +238,41 @@ mute:
   default_duration: 30m
 private_message:
   enabled: true
+join_message: "&e%player% 加入了服务器"
+quit_message: "&e%player% 离开了服务器"
 ```
 
 **命令**
 
-- 玩家：`/msg`、`/reply`、`/nick`
-- 管理：`/pi chat mute <player> <duration> [reason]`、`/pi chat unmute <player>`
+- 玩家：`/msg`（原版命令，chat 只做禁言拦截与 reply 追踪）、`/reply`、`/nick`
+- 管理：`/pi chat mute <player> [duration] [reason]`、`/pi chat unmute <player>`
 
 **数据**
 
-- `pi_chat_mutes`。
+- `pi_chat_mutes`、`pi_chat_nicknames`。
 
 **事件**
 
-- `PiChatFormatEvent`（可取消 / 可改格式）。
+- `PiChatFormatEvent`（可取消；可改 format / prefix / suffix / nickname）。
 
 **依赖 / 待机**
 
 - 软依赖 placeholders、permissions。
 - TAB 存在：`format=off`，模块仍 `ACTIVE`，`/pi status` 显示降级原因。
 
+**实现状态（2026-12-05 v1）**
+
+- 已实现：公共聊天格式（`%prefix%` / `%suffix%` / `%nickname%` / `%message%` + placeholders）、`PiChatFormatEvent`、昵称 `/nick`（持久化，支持清除）、禁言 `/pi chat mute|unmute`（持久化、默认时长、永久、过期清理）、`/reply` + 原版 `/msg` 回复追踪、进服/退服消息、TAB 存在时 `format=off`。
+- 禁言同时作用于公共聊天、`/me` 与 `/msg` / `/tell` / `/w`（通过 `CommandEvent` 拦截）；`/msg` 本身保持原版，不重复注册。
+- 前缀/后缀通过 `PermissionService` 读取，当前 vanilla 提供者返回空；接 LuckPerms 后自动生效。
+- 已由服务端 / RCON 验证：`/pi chat mute|unmute`、默认时长、永久、过期清理、重启后禁言保留、模块热启停、原版 `/msg` 未被覆盖、`chat.yml` 生成。
+- 待客户端冒烟：聊天格式与颜色、昵称显示、欢迎/退服消息、禁言玩家被拦截、`/reply` 互通、`%pi:economy_balance%` 等占位符注入。
+
 **验收**
 
 1. 格式中的前缀 / 后缀 / 昵称 / 占位符正确解析。
 2. 被禁言玩家发送消息被拦截并提示剩余时间。
-3. 私聊 / 回复可用；离线目标提示。
+3. 私聊 / 回复可用；离线目标提示；禁言对 `/msg` 同样生效。
 4. 昵称长度与字符校验生效。
 5. TAB 存在时不再重复格式化，禁言仍生效。
 

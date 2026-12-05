@@ -243,6 +243,20 @@ public final class ConfigService {
                   min: 1
                   max: 1000000
                 """);
+        writeIfMissing("chat.yml", """
+                # PI Suite chat
+                format_enabled: true
+                format: "&7[%pi_player_world%] &f%nickname%&7: &f%message%"
+                nickname:
+                  enabled: true
+                  max_length: 16
+                mute:
+                  default_duration: 30m
+                private_message:
+                  enabled: true
+                join_message: "&e%player% 加入了服务器"
+                quit_message: "&e%player% 离开了服务器"
+                """);
         writeIfMissing("menus.yml", """
                 click_cooldown_ms: 250
                 default_size: 27
