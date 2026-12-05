@@ -48,6 +48,18 @@
 │   ├── enderchest <player>
 │   ├── kit <give|list> ...
 │   └── top <economy|claim> [page]
+├── worlds
+│   ├── list
+│   ├── info <name>
+│   ├── create <name> <dimensionType> [generator] [seed]
+│   ├── delete <name> confirm
+│   ├── load <name>
+│   ├── unload <name>
+│   ├── tp <player> <name>
+│   ├── rules <world> list|set <rule> <value>|reset [rule]
+│   ├── time <world> inherit|fixed <ticks>
+│   ├── weather <world> inherit|clear|rain|thunder
+│   └── reload
 └── auth
     └── unlock <player>
 ```
@@ -59,6 +71,7 @@
 /balance  /pay <player> <amount>  /baltop  /shop
 /kit <name>
 /claim  /unclaim  /claim list  /claim trust <player>  /claim flag <flag> <value>
+/world list  /world tp <name>  /world info [name]
 /msg <player> <text>  /reply <text>  /nick <name>
 /login <password>  /register <password> <password>  /logout  /changepassword <old> <new>
 ```
@@ -93,6 +106,8 @@
 | `pi.auth.admin` | OP | 解锁账号 |
 | `pi.chat.mute` | OP | 禁言 |
 | `pi.chat.nick` | true | 改昵称 |
+| `pi.worlds.teleport` | true | `/world list|tp|info` |
+| `pi.worlds.manage` | OP | 多世界创建/删除/加载/规则/时间/天气 |
 
 - 默认值 `OP` 指 NeoForge 权限处理的 OP 等级 2+；`true` 指所有玩家。
 - 接 LuckPerms 时以 LuckPerms 为准；无提供者时回退 OP/默认。

@@ -20,6 +20,7 @@ config/pi/
 ├── shop.yml
 ├── claims.yml
 ├── tools.yml
+├── worlds.yml
 └── auth.yml
 ```
 
@@ -116,7 +117,7 @@ pay:
 
 ### 3.3 其他模块
 
-`placeholders.yml`、`menus.yml`、`chat.yml`、`claims.yml`、`tools.yml`、`auth.yml` 的完整字段与默认值见 [modules.md](modules.md)。
+`placeholders.yml`、`menus.yml`、`chat.yml`、`claims.yml`、`tools.yml`、`auth.yml` 的完整字段与默认值见 [modules.md](modules.md)；`worlds.yml`（多世界与每世界规则）见 [worlds.md](worlds.md)。
 
 ## 4. 加载与校验
 

@@ -19,6 +19,7 @@
 | [compatibility.md](compatibility.md) | 版本、侧、已测模组、冲突与支持范围 | Draft |
 | [modules.md](modules.md) | 每个模块的行为契约与验收标准 | Draft |
 | [commands.md](commands.md) | commands 模块（EssentialsX 核心子集）契约 | Draft |
+| [worlds.md](worlds.md) | 多世界生命周期、runtime-first 后端、每世界 GameRules 覆盖与预注册池兜底 | Draft（待 spike） |
 | [essentialsx-coverage-matrix.md](essentialsx-coverage-matrix.md) | EssentialsX 功能覆盖矩阵与归属 | Draft |
 | [module-plugin-map.md](module-plugin-map.md) | 模块与对标插件、模组替代、降级规则 | Draft |
 

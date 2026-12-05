@@ -23,6 +23,7 @@
 | economy | Vault（经济抽象） | EssentialsX（经济子功能）、CMI（经济子功能）；QuickShop-Hikari / EconomyShopGUI（商店） | Lightman's Currency、Impactor（经济 API） | 检测到 LC/Impactor → v1 STANDBY（适配器待办）；商店 v1 为内置 GUI 商店 | 完成 |
 | claims | WorldGuard（区域 flags） | GriefPrevention / Residence / Lands / Towny（圈地） | Open Parties and Claims（OPAC）、FTB Chunks（圈地数据） | OPAC / FTB Chunks 存在 → v1 STANDBY（适配器待办）；内部圈地可用 | 完成 |
 | tools | MiniMOTD（MOTD）、Maintenance（维护模式）、InvseePlusPlus（查看背包）、PlayerKits 2（礼包）、ajLeaderboards（排行榜） | EnderChest（末影箱查看，同类实现） | 无统一模组替代 | 始终 ACTIVE；子功能独立开关 | 完成 |
+| worlds | Multiverse-Core（多世界）、Multiverse 规则/传送 | CMI / Essentials 多世界子功能 | 原版 datapack 维度；Multiworld 模组（仅检测） | v1 runtime-first；最小预注册池兜底；外部多世界模组存在时 WARN/让位 | 规划（待 spike） |
 | auth | AuthMe（登录认证） | LoginSecurity | EasyAuth（NeoForge 支持有限，未采用） | `online-mode=true` → STANDBY；离线服 ACTIVE | 完成 |
 | commands（计划） | EssentialsX（基础命令/传送/信息） | CMI（基础命令）、FTB Essentials（模组替代） | FTB Essentials（ARR，仅软兼容） | 冲突别名跳过，模块降级；不硬依赖 | P0，v1 完成 |
 | rpg（后续） | mcMMO（技能） | Jobs Reborn（职业）、AuraSkills、MMOCore | 无成熟 NeoForge 对应 | 默认 `off`；未来按需启用 | 未实现 |
