@@ -37,4 +37,5 @@
 - 2026-12-05：`/pi reload` 升级为**全 ACTIVE 模块配置热重载**：audit/commands/menus/economy/chat/tools/placeholders 实现 `reloadConfig()`；MOTD、货币、冷却、保留期、占位符 unknown 等现场验证生效，数据与余额不重置。
 - 2026-12-05：claims v1（内部圈地）完成：区块领地创建/删除/列表/信任/flags、`max_claims`/`claim_cost`、`PiClaimActionEvent`、`pi_claims_count`、`/pi tools top claim`；强制 build/break/interact/pvp/explosion，mob_griefing/entry/item_pickup 暂只存配置。OPAC/FTB 适配器待办（检测到外部圈地时 STANDBY）。RCON 验证列表/flag/删除/排行；玩家路径与保护事件待客户端冒烟。
 - 2026-12-05：新增 [worlds 模块契约](contracts/worlds.md)：多世界 runtime-first、最小预注册池兜底、每世界 GameRules 附加覆盖（默认原版）、时间/天气策略与 spike 门禁；未实现。
+- 2026-12-05：worlds spike 完成：runtime 创建/卸载/删除/同名重建通过；Dev 客户端进入 `pi:spike_test` 并持续正常操作，无断线；mixin 规则覆盖/传播/解绑通过。已知问题：首建约 9s 主线程阻塞、出生点错误、需异步准备；池默认改为 0。详见 worlds.md §17。
 - 当前：骨架 + audit v1 + placeholders v1 + commands v1 + menus v1 + economy v1 + chat v1 + tools v1 + claims v1 已完成；`/pi reload` 全模块配置热重载；worlds 契约待 spike；下一步客户端冒烟（TPA/菜单/RTP/商店/聊天/背包/圈地保护）。

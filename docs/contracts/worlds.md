@@ -2,7 +2,7 @@
 
 - 版本：v0.1 草案
 - 模块 id：`worlds`
-- 状态：设计待 spike，未实现
+- 状态：Spike 已通过（2026-12-05），未实现
 - 优先级：P1（优先于 auth；依赖 rules 覆盖层 spike）
 - 对标：Multiverse-Core（Bukkit/Paper 多世界）、Multiworld 模组；原版 datapack 维度
 - 关联：[模块 SPI](module-spi.md)、[模块行为契约](modules.md)、[事件](events.md)、[配置](config.md)、[命令与权限](commands-permissions.md)、[模块与对标映射](module-plugin-map.md)
@@ -83,7 +83,7 @@
 ### 5.3 pool 后端（兜底）
 
 - 仅在 runtime 后端无法满足客户端同步时启用。
-- 启动时通过模组内置 datapack 预注册**最小数量**空维度；默认 `pool.size: 1`，可配置 0（0 表示禁用兜底）。
+- 启动时通过模组内置 datapack 预注册**最小数量**空维度；spike 后默认 `pool.size: 0`（禁用）；runtime 回归失败时设为 1。
 - 槽位维度 key 固定（如 `pi:pool_0`），玩家看到的是世界显示名。
 - `create` 分配空槽、初始化世界数据；`delete` 清空槽位数据并归还。
 - 槽位数量在打包时固定；修改池大小需重启。
@@ -178,7 +178,7 @@
 backend: auto            # auto | runtime | pool
 provider: internal       # internal | auto；auto 检测到外部多世界管理模组时 STANDBY
 pool:
-  size: 1                # 兜底槽位；0=禁用；修改需重启
+  size: 0                # 兜底槽位；spike 后默认 0；runtime 回归失败时再设 1；修改需重启
 defaults:
   fallback_world: minecraft:overworld
   load_on_start: true
@@ -332,6 +332,29 @@ public final class PiWorldRuleChangeEvent extends Event implements ICancellableE
 | 3 | pool 兜底（若需要） | Gate A 结果 |
 | 4 | 时间/天气策略 | 阶段 1 |
 | 5 | 文档、RCON/客户端验收、热重载矩阵 | 2–4 |
+
+## 17. Spike 结果（2026-12-05，NeoForge 21.1.265）
+
+临时入口：`/piworldspike ...`，仅在启动参数 `-Dpi.spike=true` 时注册；mixin 默认无附加时透传。
+
+| Gate | 结果 | 证据 / 备注 |
+|---|---|---|
+| A 运行时创建 + 客户端进入 | **通过（视觉 F3 待确认）** | 以主世界 `LevelStem` 的类型 + 生成器构造 `pi:spike_test`；Dev 客户端自动连接后传送进入，客户端持续运行约 4.5 分钟，期间正常执行聊天命令（天气/tpa/pi tools），无断线/崩溃；`/execute in pi:spike_test` 与 `fill` 均成功。 |
+| B 运行期卸载（含玩家） | **通过** | unload 时 Dev 自动迁回 `minecraft:overworld`（`data get entity Dev Dimension` 验证）；重新 load + tp 成功。 |
+| C 删除后同名重建 | **通过** | 卸载后删除 `world/dimensions/pi/spike_test`，再次 create/load 成功；目录无残留。 |
+| D RuleSet 覆盖 / 传播 / 解绑 | **通过** | attach 后 `rulesHash` 变化，`keepInventory=false` 在全局 true 下保持；未覆盖的 `doDaylightCycle` 通过 `/piworldspike sync` 同步；reset 后 hash 回到全局共享实例。 |
+
+已知问题（进入正式实现前必须处理）：
+
+1. **首次创建阻塞主线程约 9 秒**（spawn/chunk 准备）；正式实现需要异步准备或在可接受时机后台建世界，避免 tick 卡顿。
+2. **出生点计算错误**：spike 直接复用主世界 spawn 坐标 + 高度图，得到 y=-63；正式实现必须为受管世界设置独立安全出生点。
+3. 传送后出现 `moved too quickly` WARN（位置跨度大），需要传送后校正/忽略位移检查。
+4. 传播在 spike 中使用手动 `/sync`；正式实现需 20 tick 调度（契约 §6.2）。
+5. 反射访问 `MinecraftServer.levels/storageSource/executor`；正式实现应集中封装并做失败降级（AT 或受控反射）。
+6. 客户端未知 dimension key 已被接受（无注册表条目），但 F3 视觉确认仍需一次人工确认。
+7. 创建时复用主世界 `ChunkGenerator` 实例；正式实现应构造独立生成器，避免跨世界状态共享。
+
+结论：runtime-first 可行，`pool.size` 默认改为 0；保留 pool 作为回归兜底。正式实现按 §16 阶段推进。
 
 **Why:** 1.21.1 的 GameRules 全局共享与维度注册表冻结决定了不能照搬 Bukkit 多世界；runtime-first + 最小预注册池能在不牺牲默认原版行为的前提下提供热创建/删除，并保持规则层可扩展。
 

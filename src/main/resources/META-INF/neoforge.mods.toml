@@ -10,6 +10,9 @@ authors="kaifengcrt"
 description='''Server-side plugin-style module suite.
 服务端插件式模块套件（骨架版）。'''
 
+[[mixins]]
+config="pi.mixins.json"
+
 [[dependencies.pi]]
 modId="neoforge"
 type="required"
