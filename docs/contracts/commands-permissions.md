@@ -31,7 +31,9 @@
 │   ├── give <player> <amount>
 │   ├── take <player> <amount>
 │   ├── set <player> <amount>
-│   └── pay <player> <amount>
+│   ├── pay <player> <amount>
+│   └── shop
+│       └── reload
 ├── claims
 │   ├── list [player]
 │   ├── unclaim <player> <world> <chunkX> <chunkZ>
@@ -51,7 +53,7 @@
 
 ```
 /menu <id>
-/balance  /pay <player> <amount>  /baltop
+/balance  /pay <player> <amount>  /baltop  /shop
 /claim  /unclaim  /claim list  /claim trust <player>  /claim flag <flag> <value>
 /msg <player> <text>  /reply <text>  /nick <name>
 /login <password>  /register <password> <password>  /logout  /changepassword <old> <new>

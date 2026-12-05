@@ -259,9 +259,13 @@ public final class ModuleManagerImpl implements ModuleManager {
             return new Environment(false, true, "format=off (TAB)");
         }
         if ("economy".equals(id)) {
-            String provider = externalEconomy();
-            if (provider != null) {
-                return new Environment(false, true, "provider=" + provider + " (adapter)");
+            String configured = config.moduleConfig("economy").getString("provider", "auto");
+            if (!"virtual".equalsIgnoreCase(configured)) {
+                String provider = externalEconomy();
+                if (provider != null) {
+                    // v1 尚未实现 LC / Impactor 适配器；检测到外部经济时让位，避免双记账。
+                    return new Environment(true, false, "provider=" + provider + " (adapter pending v1)");
+                }
             }
         }
         if ("claims".equals(id)) {

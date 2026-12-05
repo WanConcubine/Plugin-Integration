@@ -92,6 +92,7 @@ CREATE INDEX pi_audit_snap_record ON pi_audit_container_slots(record_id);
 ```sql
 CREATE TABLE pi_economy_accounts (
     account_uuid TEXT PRIMARY KEY,
+    name         TEXT,                        -- 最近一次已知玩家名，用于 baltop
     balance      BIGINT  NOT NULL,
     updated_at   BIGINT  NOT NULL,
     version      INTEGER NOT NULL DEFAULT 0   -- 乐观锁
@@ -115,6 +116,7 @@ CREATE TABLE pi_economy_transactions (
 CREATE INDEX pi_economy_tx_ts ON pi_economy_transactions(ts);
 CREATE INDEX pi_economy_tx_from ON pi_economy_transactions(from_uuid, ts);
 CREATE INDEX pi_economy_tx_to ON pi_economy_transactions(to_uuid, ts);
+CREATE INDEX pi_economy_balance_idx ON pi_economy_accounts(balance);
 ```
 
 契约：

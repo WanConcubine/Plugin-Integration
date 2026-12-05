@@ -5,6 +5,7 @@ import dev.pi.api.PiLogger;
 import dev.pi.api.claim.ClaimProvider;
 import dev.pi.api.command.CommandRegistrar;
 import dev.pi.api.economy.EconomyService;
+import dev.pi.api.economy.EconomyServiceRegistry;
 import dev.pi.api.event.EventRegistrar;
 import dev.pi.api.integration.IntegrationRegistry;
 import dev.pi.api.permission.PermissionService;
@@ -46,9 +47,11 @@ public final class Services {
     private final CommandsImpl commandsImpl = new CommandsImpl();
     private final EventsImpl eventsImpl = new EventsImpl();
     private final SqliteStorage storageImpl = new SqliteStorage();
+    private final EconomyImpl economyImpl = new EconomyImpl();
 
     public final PermissionService permissions = permissionsImpl;
-    public final EconomyService economy = new EconomyImpl();
+    public final EconomyService economy = economyImpl;
+    public final EconomyServiceRegistry economyRegistry = economyImpl;
     public final PlaceholderService placeholders = placeholdersImpl;
     public final ClaimProvider claims = new ClaimsImpl();
     public final Storage storage = storageImpl;
@@ -164,48 +167,70 @@ public final class Services {
         }
     }
 
-    private static final class EconomyImpl implements EconomyService {
+    private static final class EconomyImpl implements EconomyService, EconomyServiceRegistry {
 
         private static final CurrencyInfo CURRENCY = new CurrencyInfo("virtual", "金币", "G", 2);
 
+        private volatile EconomyService delegate;
+
+        @Override
+        public void install(EconomyService service) {
+            delegate = service;
+        }
+
+        @Override
+        public void uninstall(EconomyService service) {
+            if (delegate == service) {
+                delegate = null;
+            }
+        }
+
         @Override
         public boolean isAvailable() {
-            return false;
+            EconomyService current = delegate;
+            return current != null && current.isAvailable();
         }
 
         @Override
         public String providerId() {
-            return "virtual";
+            EconomyService current = delegate;
+            return current == null ? "virtual" : current.providerId();
         }
 
         @Override
         public CurrencyInfo currency() {
-            return CURRENCY;
+            EconomyService current = delegate;
+            return current == null ? CURRENCY : current.currency();
         }
 
         @Override
         public long balance(UUID account) {
-            return 0;
+            EconomyService current = delegate;
+            return current == null ? 0 : current.balance(account);
         }
 
         @Override
         public EconomyResult withdraw(UUID account, long amount, String reason, String reference) {
-            return unavailable();
+            EconomyService current = delegate;
+            return current == null ? unavailable() : current.withdraw(account, amount, reason, reference);
         }
 
         @Override
         public EconomyResult deposit(UUID account, long amount, String reason, String reference) {
-            return unavailable();
+            EconomyService current = delegate;
+            return current == null ? unavailable() : current.deposit(account, amount, reason, reference);
         }
 
         @Override
         public EconomyResult transfer(UUID from, UUID to, long amount, String reason, String reference) {
-            return unavailable();
+            EconomyService current = delegate;
+            return current == null ? unavailable() : current.transfer(from, to, amount, reason, reference);
         }
 
         @Override
         public List<BalanceEntry> top(int limit) {
-            return List.of();
+            EconomyService current = delegate;
+            return current == null ? List.of() : current.top(limit);
         }
 
         private EconomyResult unavailable() {

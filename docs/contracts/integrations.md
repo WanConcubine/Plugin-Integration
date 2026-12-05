@@ -45,6 +45,7 @@
 ## 5. Lightman's Currency / Impactor
 
 - 作为经济后端适配；`EconomyService` 的变更操作映射到外部账户。
+- **v1 状态（2026-12-05）**：LC / Impactor 适配器尚未实现。`auto` 下检测到任一外部经济时 economy 模块 `STANDBY`，避免与外部双记账；显式 `provider: virtual` 仍走内置实现。
 - 检测到外部经济时，economy 模块不写内置账户表；`pi_economy_transactions` 是否镜像外部流水由 `economy.mirror_transactions` 控制（默认 true）。
 - 外部提供者不支持转账时，`transfer` 返回 `UNSUPPORTED`，不模拟成功。
 - 同时检测到多个经济提供者：按配置 `provider` 指定优先；`auto` 下优先 Impactor（API 层）再 LC；记录选择原因。
@@ -91,7 +92,7 @@
 1. 未安装任何外部模组时，全部模块可独立运行（内置实现）。
 2. LuckPerms 存在时权限、前缀、后缀生效；移除后回退 OP，不崩溃。
 3. OPAC 存在时 claims 使用 OPAC 数据，自带创建命令禁用。
-4. LC / Impactor 存在时经济走适配器，内置账户不记账。
+4. LC / Impactor 存在时经济走适配器，内置账户不记账（v1 待办：当前进入 STANDBY）。
 5. TAB 存在时聊天格式让位，禁言仍可用。
 6. FTB 模组存在或缺失都不影响启动；适配器失败只降级。
 7. 外部 API 抛异常不会穿透到主循环。

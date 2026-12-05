@@ -227,6 +227,22 @@ public final class ConfigService {
                 aliases:
                   mode: auto
                 """);
+        writeIfMissing("economy.yml", """
+                # PI Suite economy（金额均为最小单位；decimals 只影响展示与输入换算）
+                provider: auto
+                mirror_transactions: true
+                currency:
+                  id: virtual
+                  name: 金币
+                  symbol: "G"
+                  decimals: 2
+                starting_balance: 100
+                max_balance: 9223372036854775807
+                allow_negative: false
+                pay:
+                  min: 1
+                  max: 1000000
+                """);
         writeIfMissing("menus.yml", """
                 click_cooldown_ms: 250
                 default_size: 27

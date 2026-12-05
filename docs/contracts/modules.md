@@ -285,6 +285,7 @@ private_message:
 provider: auto            # auto | virtual | lightmans | impactor
 mirror_transactions: true
 currency:
+  id: virtual
   name: 金币
   symbol: "G"
   decimals: 2
@@ -296,7 +297,7 @@ pay:
   max: 1000000
 ```
 
-`shop.yml`：
+`shop.yml`（价格均为最小单位；`decimals=2` 时 `100` 表示 1.00）：
 
 ```yaml
 title: "服务器商店"
@@ -329,6 +330,15 @@ items:
 - 软依赖 placeholders。
 - 外部经济存在：适配模式，模块 `ACTIVE`，`providerId` 指向外部，内置账户不记账。
 - 外部提供者不支持转账：`/pay` 返回不支持提示。
+
+**实现状态（2026-12-05 v1）**
+
+- 已实现：虚拟经济账户 / 余额 / 存取 / 转账 / 排行榜、玩家首次上线初始余额、乐观锁 + 单事务记账、`PiEconomyPreTransactionEvent` / `PiEconomyPostTransactionEvent`、`/balance` `/pay` `/baltop` `/shop`、`/pi economy balance|give|take|set|pay`、`/pi economy shop reload`、GUI 商店（左键买入 / 右键卖出、v1 无限库存、背包满退款）、`pi_economy_transactions` 流水与 audit 镜像。
+- 金额全链路使用最小单位 `BIGINT`；命令输入按 `decimals` 换算（`decimals=2` 时输入 `100` 为 1.00）。
+- 外部经济：LC / Impactor 适配器**尚未实现**；`auto` 下检测到外部经济时 economy 进入 `STANDBY`（避免双记账），显式 `provider: virtual` 仍使用内置实现。
+- 已由服务端 / RCON 验证：give / take / set / pay、余额不足、自转账拒绝、baltop、流水、审计镜像、模块热启停与数据持久化。
+- v1 每次变更在服务器线程同步等待 SQLite 事务（单事务 + 乐观锁重试 ≤3 次）；后续可改为内存缓存 + 异步写回以降低 TPS 抖动。
+- 待客户端冒烟：商店 GUI 买卖与背包满退款、玩家上线初始余额、`%pi:economy_balance%` 占位符（需在线玩家）。
 
 **验收**
 

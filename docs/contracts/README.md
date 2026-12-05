@@ -84,6 +84,7 @@
 | 2026-12-04 | 生命周期：onRegister（全部）/ onEnable（ACTIVE）/ onDisable | 命令常驻与可重复开关 |
 | 2026-12-04 | 服务非空 + `isAvailable()` | 避免 null 分支 |
 | 2026-12-04 | 金额用最小单位 `BIGINT` | 避免浮点误差 |
+| 2026-12-05 | economy v1 只实现内置虚拟经济；检测到 LC/Impactor 时 STANDBY | 外部适配器尚未实现，先避免双记账 |
 
 ## 4. 待决问题
 

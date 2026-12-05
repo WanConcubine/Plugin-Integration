@@ -88,7 +88,7 @@ EssentialsX 是一个套件，不是一个插件。GitHub 仓库当前包含：
 
 | EssentialsX 能力 | 代表命令/模块 | 归属 | 状态 | 说明 |
 |---|---|---|---|---|
-| 经济 | `/balance` `/pay` `/eco` `/baltop` | economy | v1 | 已完成 |
+| 经济 | `/balance` `/pay` `/eco` `/baltop` | economy | v1 | v1 虚拟经济已完成；外部适配待办 |
 | 商店 | `/sell` 等 | economy | 后续 | v1 为 GUI 商店 |
 | 保护 | AntiBuild / Protect / 出生点保护 | claims | 部分 | claims 覆盖圈地与 flags，不做完整 AntiBuild |
 | 告示牌 | signs | 不做 | 不做 | 长尾 |
@@ -111,7 +111,7 @@ EssentialsX 是一个套件，不是一个插件。GitHub 仓库当前包含：
 | 归属 | 模块 | 说明 |
 |---|---|---|
 | 家/传送点/传送请求/返回/随机传送/信息/实用工具 | **commands（计划）** | 新模块，见 [commands.md](commands.md) |
-| 经济/商店 | economy | 已实现 |
+| 经济/商店 | economy | v1 虚拟经济已实现；外部适配待办 |
 | 聊天/昵称/禁言 | chat | 已规划 |
 | 礼包/末影箱/查看背包 | tools | 已规划 |
 | 圈地/保护 | claims | 已规划 |

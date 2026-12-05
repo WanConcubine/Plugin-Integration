@@ -100,11 +100,13 @@ rollback:
 
 ```yaml
 provider: auto            # auto | virtual | lightmans | impactor
+mirror_transactions: true
 currency:
+  id: virtual
   name: 金币
   symbol: "G"
   decimals: 2
-starting_balance: 100
+starting_balance: 100     # 最小单位；decimals=2 时为 1.00
 max_balance: 9223372036854775807
 allow_negative: false
 pay:
