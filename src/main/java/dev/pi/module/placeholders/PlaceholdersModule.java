@@ -1,0 +1,56 @@
+package dev.pi.module.placeholders;
+
+import dev.pi.api.module.ModuleContext;
+import dev.pi.api.module.PiModule;
+import dev.pi.api.placeholder.PlaceholderService.PlaceholderSettings;
+
+import java.math.BigDecimal;
+
+public final class PlaceholdersModule implements PiModule {
+
+    private volatile boolean enabled;
+
+    @Override
+    public String id() {
+        return "placeholders";
+    }
+
+    @Override
+    public void onRegister(ModuleContext ctx) {
+        ctx.commands().registerSubcommand(this, "pi", PlaceholderCommands.build(ctx, this));
+    }
+
+    @Override
+    public void onEnable(ModuleContext ctx) {
+        PlaceholderSettings settings = new PlaceholderSettings(
+                ctx.config().getInt("cache_ticks", 1),
+                ctx.config().getInt("max_recursion", 8),
+                ctx.config().getInt("max_length", 256),
+                ctx.config().getString("unknown", "")
+        );
+        ctx.placeholders().configure(settings);
+        ctx.placeholders().register("pi", "economy_balance", context -> {
+            if (context.player() == null || !ctx.economy().isAvailable()) {
+                return settings.unknown();
+            }
+            long balance = ctx.economy().balance(context.player());
+            var currency = ctx.economy().currency();
+            return currency.decimals() > 0
+                    ? BigDecimal.valueOf(balance, currency.decimals()).toPlainString()
+                    : Long.toString(balance);
+        }, this);
+        enabled = true;
+        ctx.logger().info("placeholders enabled (cache_ticks={}, max_recursion={}, unknown=\"{}\")",
+                settings.cacheTicks(), settings.maxRecursion(), settings.unknown());
+    }
+
+    @Override
+    public void onDisable(ModuleContext ctx) {
+        enabled = false;
+        ctx.placeholders().unregisterAll(this);
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+}

@@ -1,0 +1,15 @@
+.gradle/
+build/
+run/
+run-client/
+run-client2/
+logs/
+*.iml
+.idea/
+out/
+/*.log
+.DS_Store
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

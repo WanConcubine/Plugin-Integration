@@ -1,0 +1,99 @@
+plugins {
+    id 'java'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+
+version = '0.1.0'
+group = 'dev.pi'
+
+base {
+    archivesName = "pi-${minecraft_version}"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+repositories {
+    // SnakeYAML 直接来自本地仓库，构建不依赖 maven.neoforged.net。
+    maven { url = uri("${rootDir}/gradle/local-repo") }
+    mavenCentral()
+}
+
+configurations {
+    shade {
+        transitive = false
+    }
+}
+
+dependencies {
+    // 直接用本地 jar，避免离线解析 POM 传递依赖；运行时由 shade 解包进 mod 输出。
+    compileOnly files("${rootDir}/gradle/local-repo/org/yaml/snakeyaml/2.3/snakeyaml-2.3.jar")
+    compileOnly files("${rootDir}/gradle/local-repo/org/xerial/sqlite-jdbc/3.54.1.0/sqlite-jdbc-3.54.1.0.jar")
+    shade files("${rootDir}/gradle/local-repo/org/yaml/snakeyaml/2.3/snakeyaml-2.3.jar")
+    shade files("${rootDir}/gradle/local-repo/org/xerial/sqlite-jdbc/3.54.1.0/sqlite-jdbc-3.54.1.0.jar")
+}
+
+def shadedLibs = layout.buildDirectory.dir('shaded-libs')
+
+tasks.register('shadeLibraries', Sync) {
+    from({ configurations.shade.collect { zipTree(it) } })
+    into shadedLibs
+    exclude 'META-INF/**'
+}
+
+sourceSets.main.output.dir(shadedLibs, builtBy: 'shadeLibraries')
+tasks.named('classes') { dependsOn 'shadeLibraries' }
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        server {
+            server()
+            gameDirectory = file('run')
+        }
+        client {
+            client()
+            gameDirectory = file('run-client')
+            jvmArgument('-Xmx1536M')
+            programArgument('--quickPlayMultiplayer')
+            programArgument('localhost:25565')
+        }
+        client2 {
+            client()
+            gameDirectory = file('run-client2')
+            devLogin = false
+            jvmArgument('-Xmx1536M')
+            programArgument('--username')
+            programArgument('Tester2')
+            programArgument('--quickPlayMultiplayer')
+            programArgument('localhost:25565')
+        }
+    }
+
+    mods {
+        pi {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(ProcessResources).configureEach {
+    filteringCharset = 'UTF-8'
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes([
+                'Specification-Title'   : 'pi',
+                'Specification-Version' : '1',
+                'Implementation-Title'  : project.name,
+                'Implementation-Version': project.version,
+        ])
+    }
+}

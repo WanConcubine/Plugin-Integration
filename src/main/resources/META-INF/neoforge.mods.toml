@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="pi"
+version="0.1.0"
+displayName="PI Suite"
+authors="kaifengcrt"
+description='''Server-side plugin-style module suite.
+服务端插件式模块套件（骨架版）。'''
+
+[[dependencies.pi]]
+modId="neoforge"
+type="required"
+versionRange="[21.1,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.pi]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.22)"
+ordering="NONE"
+side="BOTH"

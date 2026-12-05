@@ -1,0 +1,14 @@
+package dev.pi.api;
+
+public enum ErrorCode {
+    UNAVAILABLE,
+    INVALID_CONFIG,
+    DEPENDENCY_MISSING,
+    STORAGE_ERROR,
+    PERMISSION_DENIED,
+    RATE_LIMITED,
+    CONFLICT,
+    NOT_FOUND,
+    UNSUPPORTED,
+    INTERNAL
+}

@@ -1,0 +1,19 @@
+pluginManagement {
+    resolutionStrategy {
+        eachPlugin {
+            // 本机缓存里只有实现 jar，没有插件 marker；直接映射到已缓存的模块。
+            if (requested.id.id == 'net.neoforged.moddev') {
+                useModule('net.neoforged:moddev-gradle:2.0.148')
+            }
+        }
+    }
+    repositories {
+        mavenLocal()
+        gradlePluginPortal()
+        // 国内直连 maven.neoforged.net 常常超时。
+        maven { url = uri('https://bmclapi2.bangbang93.com/maven/') }
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'plugin-integration'

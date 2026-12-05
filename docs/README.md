@@ -1,0 +1,33 @@
+# Plugin-Integration 文档
+
+- [调研：常用服务端插件](research/common-server-plugins-survey.md)
+- [设计：模块系统](design/module-system.md)
+
+## 契约
+
+- [契约索引与通用约定](contracts/README.md)
+- [模块 SPI](contracts/module-spi.md)
+- [core 服务接口](contracts/core-services.md)
+- [事件](contracts/events.md)
+- [配置](contracts/config.md)
+- [数据](contracts/data.md)
+- [命令与权限](contracts/commands-permissions.md)
+- [外部集成](contracts/integrations.md)
+- [兼容性与支持范围](contracts/compatibility.md)
+- [模块行为契约](contracts/modules.md)
+- [commands 模块契约](contracts/commands.md)
+- [EssentialsX 覆盖矩阵](contracts/essentialsx-coverage-matrix.md)
+- [模块与对标插件映射](contracts/module-plugin-map.md)
+
+## 状态
+
+- 2026-12-04：调研与设计完成草案；契约 v1.0-rc（软冻结）；开始工程骨架。
+- 2026-12-05：骨架完成并验证：Gradle 8.8 + NeoForge 21.1.265 + ModDevGradle 2.0.148；`build`、dev server 启动、`/pi status`、模块 on/off、在线模式 auth 待机、干净 `stop` 均通过。
+- 2026-12-05：audit v1（SQLite）功能完成并验证：方块/容器/命令/会话记录、经济流水镜像监听、lookup、单方块与容器快照回滚（冲突检测/force）、保留期清理、批量回滚；MySQL 存储、玩家背包回收、实体/掉落物追踪不在 v1。
+- 2026-12-05：新增[模块与对标插件映射](contracts/module-plugin-map.md)（含模组替代与降级/待机规则）。
+- 2026-12-05：新增 [EssentialsX 覆盖矩阵](contracts/essentialsx-coverage-matrix.md) 与 [commands 模块契约](contracts/commands.md)；修正 `/tp` 跨维度说明，`/tppos`、`/tphere` 纳入 commands v1。
+- 2026-12-05：placeholders v1 完成并验证：内置玩家/服务器占位符、economy_balance、缓存/递归/长度配置、`/pi placeholders list|parse`、配置生成；`pi:claims_count` 待 ClaimProvider 计数 API。
+- 2026-12-05：commands 定为 P0（契约完成，实现排在 placeholders 之后）。
+- 2026-12-05：commands v1 完成（34 条命令）：家/传送点/tpa/back/rtp/top/jump/信息/实用工具/tppos/tphere/fly 等；SQLite 落表，控制台回归与 warps 持久化验证通过；真实玩家流程待客户端实测。
+- 2026-12-05：menus v1 完成：配置菜单、默认 main、占位符、动作/条件、点击冷却、`PiMenuOpenEvent`、`/pi menu reload`；加载/reload 验证通过，GUI 点击待客户端实测。
+- 当前：骨架 + audit v1 + placeholders v1 + commands v1 + menus v1 已完成；下一步 economy P0（或按需 chat）。
