@@ -153,14 +153,17 @@
 
 - 加载：已注册但未加载的受管世界；或创建后首次加载。
 - 卸载：
-  - 先迁移该世界玩家到 `fallback_world`；
+  - 先向该世界玩家发送 chat 提示（可配标题/音效）：`世界 <name> 正在卸载，已传送回 <fallback>`；
+  - 再迁移该世界玩家到 `fallback_world`；
   - 保存关卡数据；
   - 从服务器 levels 移除并关闭 storage。
+- 卸载/删除提示必须带世界显示名与目标世界，不能静默传送；提示模板可配置。
 - 原版维度不可卸载/删除（受管世界除外）。
 
 ### 7.3 删除
 
 - 必须已卸载或先自动卸载；
+- 玩家在线时先发 chat 提示（`世界 <name> 即将删除，数据不可恢复；已传送回 <fallback>`），再迁移；
 - 必须二次确认（命令带 `confirm`）；
 - 删除存档目录与配置条目；不可恢复；
 - 默认世界/原版维度拒绝删除；
@@ -182,6 +185,11 @@ pool:
 defaults:
   fallback_world: minecraft:overworld
   load_on_start: true
+  notify:
+    unload: "&e世界 %world% 正在卸载，已传送回 %fallback%"
+    delete: "&c世界 %world% 即将删除，数据不可恢复；已传送回 %fallback%"
+    title: false
+    sound: ""            # 例如 minecraft:block.note_block.pling
 
 worlds:
   resource:
@@ -353,8 +361,30 @@ public final class PiWorldRuleChangeEvent extends Event implements ICancellableE
 5. 反射访问 `MinecraftServer.levels/storageSource/executor`；正式实现应集中封装并做失败降级（AT 或受控反射）。
 6. 客户端未知 dimension key 已被接受（无注册表条目），但 F3 视觉确认仍需一次人工确认。
 7. 创建时复用主世界 `ChunkGenerator` 实例；正式实现应构造独立生成器，避免跨世界状态共享。
+8. **spike 卸载/删除没有 chat 提示**，仅静默传送；正式实现必须按 §7.2/§7.3 通知玩家。
+9. 正式实现必须满足 §18 的线程/性能约束，不能把 spawn/chunk 准备阻塞在主线程。
 
-结论：runtime-first 可行，`pool.size` 默认改为 0；保留 pool 作为回归兜底。正式实现按 §16 阶段推进。
+结论：runtime-first 可行，`pool.size` 默认改为 0；保留 pool 作为回归兜底。正式实现按 §16 阶段推进，先修主线程阻塞、出生点与提示。
+
+## 18. 线程与性能
+
+- **服务端不使用 GPU**：GPU 只参与客户端渲染。本模块不做客户端渲染、不承诺 GPU 加速。
+- **主线程禁止阻塞**：`create/load` 的 spawn/chunk 准备不得在服务器主 tick 中 `join`；spike 的 9 秒阻塞不可接受。
+  - 使用 1.21.1 的 worker executor / chunk 任务管线做后台准备；
+  - `create` 先返回“preparing”，准备完成后切回主线程注册可传送状态；
+  - 需要等待时用 `CompletableFuture` 回调切回主线程，禁止 `get()/join()` 阻塞 tick。
+- **并行**：利用原版并行区块生成与 worker 池，不自行创建无界线程池；规则/时间/天气同步最多每 20 tick 一次。
+- **I/O**：配置写入、目录删除使用 `Scheduler.async`；删除世界前先卸载并确认无玩家。
+- **Java 21 虚拟线程**：可用于独立阻塞 I/O；不得用于区块生成/世界状态操作（需要原版 worker 语义）。
+- **事件/命令**：只做轻量调度，重活转异步；回调回到主线程再改世界/玩家状态。
+- **可观测**：创建/卸载记录耗时；超过阈值 WARN；`/pi worlds info` 显示 preparing/loading 状态。
+
+## 19. 验收（线程与提示）
+
+1. 卸载/删除有人世界时，玩家先收到 chat（可选 title/音效）再被迁移，不会静默传送。
+2. 运行时创建世界不在主线程阻塞；服务器 tick 无 >5s 卡顿（spike 9s 阻塞为反例）。
+3. 创建中的世界状态为 `preparing`，完成后才允许传送。
+4. 规则/时间/天气同步频率不超过 20 tick；无玩家世界不产生额外调度。
 
 **Why:** 1.21.1 的 GameRules 全局共享与维度注册表冻结决定了不能照搬 Bukkit 多世界；runtime-first + 最小预注册池能在不牺牲默认原版行为的前提下提供热创建/删除，并保持规则层可扩展。
 
