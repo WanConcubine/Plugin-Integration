@@ -57,6 +57,12 @@ public final class PlaceholdersModule implements PiModule {
                     ? BigDecimal.valueOf(balance, currency.decimals()).toPlainString()
                     : Long.toString(balance);
         }, this);
+        ctx.placeholders().register("pi", "claims_count", context -> {
+            if (context.player() == null || !ctx.claims().isAvailable()) {
+                return settings.unknown();
+            }
+            return Integer.toString(ctx.claims().count(context.player()));
+        }, this);
         return settings;
     }
 

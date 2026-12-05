@@ -276,9 +276,13 @@ public final class ModuleManagerImpl implements ModuleManager {
             }
         }
         if ("claims".equals(id)) {
-            String provider = externalClaims();
-            if (provider != null) {
-                return new Environment(false, true, "provider=" + provider + " (own claiming off)");
+            String configured = config.moduleConfig("claims").getString("provider", "auto");
+            if (!"internal".equalsIgnoreCase(configured)) {
+                String provider = externalClaims();
+                if (provider != null) {
+                    // v1 尚未实现 OPAC / FTB Chunks 只读适配器；检测到外部圈地时让位，避免双重保护。
+                    return new Environment(true, false, "provider=" + provider + " (adapter pending v1)");
+                }
             }
         }
         if ("commands".equals(id) && ModList.get().isLoaded("ftbessentials")) {

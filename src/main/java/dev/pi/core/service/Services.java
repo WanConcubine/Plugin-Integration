@@ -3,6 +3,7 @@ package dev.pi.core.service;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.pi.api.PiLogger;
 import dev.pi.api.claim.ClaimProvider;
+import dev.pi.api.claim.ClaimProviderRegistry;
 import dev.pi.api.command.CommandRegistrar;
 import dev.pi.api.economy.EconomyService;
 import dev.pi.api.economy.EconomyServiceRegistry;
@@ -48,12 +49,14 @@ public final class Services {
     private final EventsImpl eventsImpl = new EventsImpl();
     private final SqliteStorage storageImpl = new SqliteStorage();
     private final EconomyImpl economyImpl = new EconomyImpl();
+    private final ClaimsImpl claimsImpl = new ClaimsImpl();
 
     public final PermissionService permissions = permissionsImpl;
     public final EconomyService economy = economyImpl;
     public final EconomyServiceRegistry economyRegistry = economyImpl;
     public final PlaceholderService placeholders = placeholdersImpl;
-    public final ClaimProvider claims = new ClaimsImpl();
+    public final ClaimProvider claims = claimsImpl;
+    public final ClaimProviderRegistry claimRegistry = claimsImpl;
     public final Storage storage = storageImpl;
     public final Scheduler scheduler = schedulerImpl;
     public final CommandRegistrar commands = commandsImpl;
@@ -380,26 +383,56 @@ public final class Services {
         }
     }
 
-    private static final class ClaimsImpl implements ClaimProvider {
+    private static final class ClaimsImpl implements ClaimProvider, ClaimProviderRegistry {
+
+        private volatile ClaimProvider delegate;
+
+        @Override
+        public void install(ClaimProvider provider) {
+            delegate = provider;
+        }
+
+        @Override
+        public void uninstall(ClaimProvider provider) {
+            if (delegate == provider) {
+                delegate = null;
+            }
+        }
 
         @Override
         public boolean isAvailable() {
-            return false;
+            ClaimProvider current = delegate;
+            return current != null && current.isAvailable();
         }
 
         @Override
         public String providerId() {
-            return "internal";
+            ClaimProvider current = delegate;
+            return current == null ? "internal" : current.providerId();
         }
 
         @Override
         public Optional<ClaimInfo> claimAt(String world, int chunkX, int chunkZ) {
-            return Optional.empty();
+            ClaimProvider current = delegate;
+            return current == null ? Optional.empty() : current.claimAt(world, chunkX, chunkZ);
         }
 
         @Override
         public boolean isAllowed(UUID player, ClaimAction action, String world, net.minecraft.core.BlockPos pos) {
-            return false;
+            ClaimProvider current = delegate;
+            return current == null || current.isAllowed(player, action, world, pos);
+        }
+
+        @Override
+        public int count(UUID player) {
+            ClaimProvider current = delegate;
+            return current == null ? 0 : current.count(player);
+        }
+
+        @Override
+        public List<ClaimCount> top(int limit) {
+            ClaimProvider current = delegate;
+            return current == null ? List.of() : current.top(limit);
         }
     }
 

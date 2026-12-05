@@ -234,6 +234,11 @@ public final class ToolsModule implements PiModule {
                 ? List.of() : ctx.economy().top(limit);
     }
 
+    public List<dev.pi.api.claim.ClaimProvider.ClaimCount> claimTop(int limit) {
+        return ctx == null || !ctx.claims().isAvailable()
+                ? List.of() : ctx.claims().top(limit);
+    }
+
     public String formatMoney(long amount) {
         var currency = ctx == null ? null : ctx.economy().currency();
         int decimals = currency == null ? 2 : currency.decimals();

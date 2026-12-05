@@ -183,7 +183,7 @@ public record PlaceholderSettings(int cacheTicks, int maxRecursion, int maxLengt
 | `%pi_server_online%` | 在线人数 |
 | `%pi_server_max%` | 最大人数 |
 | `%pi_economy_balance%` | 经济余额（placeholders 模块注册；economy 不可用时为空） |
-| `%pi_claims_count%` | 领地数量（后续；ClaimProvider 尚无计数 API） |
+| `%pi_claims_count%` | 领地数量（claims 不可用时为空） |
 
 ## 5. ClaimProvider
 
@@ -201,7 +201,15 @@ public interface ClaimProvider {
 
     @AsyncSafe
     boolean isAllowed(UUID player, ClaimAction action, String world, BlockPos pos);
+
+    @AsyncSafe
+    default int count(UUID player) { return 0; }
+
+    @AsyncSafe
+    default List<ClaimCount> top(int limit) { return List.of(); }
 }
+
+public record ClaimCount(UUID owner, int claims) {}
 
 public record ClaimInfo(
     UUID owner,

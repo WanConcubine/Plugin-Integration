@@ -90,7 +90,7 @@ EssentialsX 是一个套件，不是一个插件。GitHub 仓库当前包含：
 |---|---|---|---|---|
 | 经济 | `/balance` `/pay` `/eco` `/baltop` | economy | v1 | v1 虚拟经济已完成；外部适配待办 |
 | 商店 | `/sell` 等 | economy | 后续 | v1 为 GUI 商店 |
-| 保护 | AntiBuild / Protect / 出生点保护 | claims | 部分 | claims 覆盖圈地与 flags，不做完整 AntiBuild |
+| 保护 | AntiBuild / Protect / 出生点保护 | claims | 部分 | v1 内部圈地 + 5 类 flags；OPAC 适配待办 |
 | 告示牌 | signs | 不做 | 不做 | 长尾 |
 | GeoIP | EssentialsGeoIP | 不做 | 不做 | 长尾 |
 | Discord | EssentialsDiscord | 不做 | 不做 | 使用模组 Mc2Discord |
@@ -114,7 +114,7 @@ EssentialsX 是一个套件，不是一个插件。GitHub 仓库当前包含：
 | 经济/商店 | economy | v1 虚拟经济已实现；外部适配待办 |
 | 聊天/昵称/禁言 | chat | v1 已实现 |
 | 礼包/末影箱/查看背包 | tools | v1 已实现 |
-| 圈地/保护 | claims | 已规划 |
+| 圈地/保护 | claims | v1 内部圈地已实现；OPAC/FTB 适配待办 |
 | 原版命令 | vanilla | 不注册、不覆盖 |
 
 ## 5. 待确认

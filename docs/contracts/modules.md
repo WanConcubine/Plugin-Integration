@@ -109,8 +109,8 @@ debug: false
 
 **实现状态（2026-12-05）**
 
-- 已实现：玩家/服务器内置占位符；`pi:economy_balance`（economy 可用时）；缓存、递归、长度、unknown 配置；`/pi placeholders list` / `parse`；模块注册/注销。
-- 未实现：`pi:claims_count`（等待 ClaimProvider 计数 API）、TAB 占位符桥接。
+- 已实现：玩家/服务器内置占位符；`pi:economy_balance`（economy 可用时）；`pi:claims_count`（claims 可用时）；缓存、递归、长度、unknown 配置；`/pi placeholders list` / `parse`；模块注册/注销；`reloadConfig` 现场重载。
+- 未实现：TAB 占位符桥接。
 
 **依赖 / 待机**
 
@@ -378,7 +378,7 @@ items:
 ```yaml
 provider: auto            # auto | internal | opac | ftb-chunks
 max_claims: 9
-claim_cost: 0
+claim_cost: 0            # 最小单位；decimals=2 时 100 = 1.00
 flags:
   build: allow
   break: allow
@@ -393,11 +393,11 @@ flags:
 **命令**
 
 - 玩家：`/claim`、`/unclaim`、`/claim list`、`/claim trust <player>`、`/claim untrust <player>`、`/claim flag <flag> <value>`
-- 管理：`/pi claims list [player]`、`/pi claims unclaim ...`、`/pi claims flag ...`
+- 管理：`/pi claims list [player]`、`/pi claims unclaim <player> <world> <chunkX> <chunkZ>`、`/pi claims flag <player> <world> <chunkX> <chunkZ> <flag> <value>`（world 为维度资源 id，如 `minecraft:overworld`）
 
 **数据**
 
-- `pi_claims_claims`、`pi_claims_trust`。
+- `pi_claims_claims`、`pi_claims_trust`；flags 以 JSON 存储。
 
 **事件**
 
@@ -405,15 +405,24 @@ flags:
 
 **依赖 / 待机**
 
-- 软依赖 economy（领地费用）。
-- 外部圈地存在：`providerId` 指向外部，自带创建 / 删除命令禁用，模块仍 `ACTIVE`，`/pi status` 显示 `provider=opac (own claiming off)`。
+- 软依赖 economy（领地费用，`claim_cost` 为最小单位）。
+- 外部圈地（OPAC / FTB Chunks）：**v1 适配器未实现**；`auto` 下检测到外部圈地时 claims 进入 `STANDBY`（避免双重保护），显式 `provider: internal` 仍使用内部圈地。
+
+**实现状态（2026-12-05 v1）**
+
+- 已实现：内部区块领地（创建/删除/列表/信任/flag）、`pi_claims_claims` + `pi_claims_trust`、按 owner 上限与可选圈地费用、`PiClaimActionEvent`、`pi:claims_count` 占位符、`/pi tools top claim` 排行榜、`/pi reload` 热重载。
+- 已强制执行 flags：`build`、`break`、`interact`、`pvp`、`explosion`。`mob_griefing`、`entry`、`item_pickup` v1 可配置并持久化，但尚未接入事件拦截。
+- 爆炸保护按“移除受保护方块”实现；owner 自己的 TNT 也受 `explosion: deny` 限制（v1 未区分来源）。
+- 圈地费用在创建时扣除，取消领地不退款；`claim_cost: 0` 时不需要 economy。
+- 已由服务端 / RCON 验证：模块 ACTIVE、`claims.yml` 生成、占位符 10 键、`/pi claims list|flag|unclaim`、`/pi tools top claim`、数据加载与删除。
+- 待客户端冒烟：玩家 `/claim`/`/unclaim`/trust/flag、非信任玩家破坏/放置/交互/PvP/爆炸拦截、费用扣除。
 
 **验收**
 
 1. 创建 / 删除领地正确，边界判断准确。
 2. 非信任玩家受 flags 限制；信任玩家可建造。
 3. flags 修改即时生效。
-4. OPAC 存在时自带创建命令禁用，只读外部数据。
+4. 外部圈地 v1 进入 STANDBY（OPAC / FTB Chunks 适配器待办）。
 5. 领地数量上限、费用（若配置）生效。
 
 ## 7. tools（管理工具）
@@ -482,7 +491,7 @@ leaderboards:
 - 背包/末影箱 GUI 默认只读；`editable=true` 时允许直接修改目标在线玩家的对应容器（v1 仅在线目标）。
 - 已由服务端 / RCON / Server List Ping 验证：MOTD 默认/热更新/重启后保持、维护开关与重启保持、`kit list`、经济 top、`tools.yml` 写回、`pi_tools_kit_cooldowns` 建表。
 - 待客户端冒烟：维护模式登录踢出、invsee/enderchest GUI（只读与 editable）、`/kit` 领取与冷却、背包满掉落。
-- `/pi tools top claim` 暂未实现，等待 claims 模块提供排行榜数据。
+- `/pi tools top claim` 已接入 claims 排行榜（top + 名称解析）。
 
 **验收**
 

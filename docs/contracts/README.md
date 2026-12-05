@@ -86,6 +86,7 @@
 | 2026-12-04 | 金额用最小单位 `BIGINT` | 避免浮点误差 |
 | 2026-12-05 | economy v1 只实现内置虚拟经济；检测到 LC/Impactor 时 STANDBY | 外部适配器尚未实现，先避免双记账 |
 | 2026-12-05 | tools v1 增加 `pi_tools_kit_cooldowns`（原计划不建表） | 礼包冷却需跨重启保留 |
+| 2026-12-05 | claims v1 只实现内部圈地；检测到 OPAC/FTB Chunks 时 STANDBY | 外部适配器未实现，先避免双重保护 |
 
 ## 4. 待决问题
 

@@ -34,4 +34,5 @@
 - 2026-12-05：chat v1 完成：公共聊天格式（prefix/suffix/nickname/placeholders）、`PiChatFormatEvent`、`/nick`、`/reply`、进服/退服消息、`/pi chat mute|unmute`（持久化/默认时长/永久/过期清理）、TAB 检测；原版 `/msg` 保持并做禁言拦截与 reply 追踪。RCON 验证禁言持久化/热启停；格式、欢迎语与昵称显示待客户端冒烟。
 - 2026-12-05：tools v1 完成：MOTD（热更新/写回/重启保持）、维护模式（登录踢出/落盘）、invsee/enderchest GUI（默认只读）、礼包 `/kit` + 冷却持久化 + 管理员 give/list、经济排行榜。RCON + Server List Ping 验证 MOTD/维护/礼包配置/top；GUI 与登录踢出待客户端冒烟。
 - 2026-12-05：`/pi reload` 升级为**全 ACTIVE 模块配置热重载**：audit/commands/menus/economy/chat/tools/placeholders 实现 `reloadConfig()`；MOTD、货币、冷却、保留期、占位符 unknown 等现场验证生效，数据与余额不重置。
-- 当前：骨架 + audit v1 + placeholders v1 + commands v1 + menus v1 + economy v1 + chat v1 + tools v1 已完成；`/pi reload` 全模块配置热重载；下一步客户端冒烟（TPA/菜单/RTP/商店/聊天/背包 GUI/维护踢出），再按需 claims/auth。
+- 2026-12-05：claims v1（内部圈地）完成：区块领地创建/删除/列表/信任/flags、`max_claims`/`claim_cost`、`PiClaimActionEvent`、`pi_claims_count`、`/pi tools top claim`；强制 build/break/interact/pvp/explosion，mob_griefing/entry/item_pickup 暂只存配置。OPAC/FTB 适配器待办（检测到外部圈地时 STANDBY）。RCON 验证列表/flag/删除/排行；玩家路径与保护事件待客户端冒烟。
+- 当前：骨架 + audit v1 + placeholders v1 + commands v1 + menus v1 + economy v1 + chat v1 + tools v1 + claims v1 已完成；`/pi reload` 全模块配置热重载；下一步客户端冒烟（TPA/菜单/RTP/商店/聊天/背包/圈地保护），再按需 auth。

@@ -156,7 +156,7 @@ CREATE TABLE pi_claims_trust (
 - 一个区块只能属于一个领地；`UNIQUE` 保证。
 - flags 为 JSON，键名统一（见 [modules.md](modules.md)），值 `allow` / `deny` / 数字。
 - 删除领地必须级联删除 trust。
-- 外部提供者（OPAC / FTB Chunks）存在时本表不写入。
+- v1 仅内部 provider 写表；外部圈地适配器未实现，检测到 OPAC / FTB Chunks 时 claims `STANDBY`，不写本表。
 
 ## 7. 聊天（chat）
 

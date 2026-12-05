@@ -412,7 +412,7 @@ auth           auto   STANDBY   no        online-mode=true
 | economy 未启用，menus 启用 | menus 的经济相关按钮禁用并提示，其余菜单正常 |
 | placeholders 未启用，chat 启用 | chat 使用内置基础变量，记录降级日志 |
 | TAB 存在，chat 启用 | chat 格式关闭，审核功能保留 |
-| OPAC 存在，claims 启用 | claims 只读外部圈地，自带创建命令禁用 |
+| OPAC 存在，claims 启用 | v1 进入 STANDBY（适配器待办），避免双重保护 |
 | 外部经济存在，economy 启用 | v1 进入 STANDBY（适配器待办），避免双记账 |
 
 ## 12. 模块清单（v1）
@@ -424,7 +424,7 @@ auth           auto   STANDBY   no        online-mode=true
 | menus | 服务端菜单 | auto | - | placeholders / economy | - | P0 |
 | chat | 聊天格式 | auto | - | placeholders | TAB 存在 → 格式关闭（降级） | P0 |
 | economy | 经济 + 商店 | auto | - | placeholders | 外部经济存在 → v1 STANDBY（适配器待办） | P0（v1 已实现） |
-| claims | 领地 / 区域 flags | auto | - | economy | OPAC / FTB Chunks 存在 → 只读外部圈地（降级） | P1 |
+| claims | 领地 / 区域 flags | auto | - | economy | OPAC / FTB Chunks 存在 → v1 STANDBY（适配器待办） | P1（v1 内部已实现） |
 | tools | MOTD / 背包查看 / 排行榜 / 礼包 | auto | - | placeholders / economy | - | P1 |
 | auth | 登录认证 | auto | - | - | online-mode=true → 待机 | P1 |
 | commands | 基础命令 / 传送 | auto | - | placeholders | FTB Essentials 冲突别名 → 降级 | P0（v1 已实现） |

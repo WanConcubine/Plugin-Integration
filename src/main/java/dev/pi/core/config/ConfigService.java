@@ -257,6 +257,21 @@ public final class ConfigService {
                 join_message: "&e%player% 加入了服务器"
                 quit_message: "&e%player% 离开了服务器"
                 """);
+        writeIfMissing("claims.yml", """
+                # PI Suite claims（claim_cost 为最小单位；decimals=2 时 100 = 1.00）
+                provider: auto
+                max_claims: 9
+                claim_cost: 0
+                flags:
+                  build: allow
+                  break: allow
+                  interact: allow
+                  pvp: deny
+                  explosion: deny
+                  mob_griefing: deny
+                  entry: allow
+                  item_pickup: allow
+                """);
         writeIfMissing("menus.yml", """
                 click_cooldown_ms: 250
                 default_size: 27

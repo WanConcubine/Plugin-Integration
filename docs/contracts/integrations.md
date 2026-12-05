@@ -37,8 +37,9 @@
 
 ## 4. Open Parties and Claims
 
-- 只读接入：读取区块归属、信任列表、flags。
-- 检测到 OPAC 时，claims 模块保持 `ACTIVE`，但自带圈地创建/删除命令禁用，`providerId = "opac"`，`/pi status` 显示 `provider=opac (own claiming off)`。
+- **v1 状态（2026-12-05）**：OPAC / FTB Chunks 只读适配器尚未实现。`auto` 下检测到外部圈地时 claims 模块 `STANDBY`，避免双重保护；显式 `provider: internal` 仍使用内部圈地。
+- 只读接入（后续）：读取区块归属、信任列表、flags。
+- 检测到 OPAC 时 claims 模块保持 `ACTIVE`，但自带圈地创建/删除命令禁用，`providerId = "opac"`，`/pi status` 显示 `provider=opac (own claiming off)`。
 - 不迁移、不修改 OPAC 数据。
 - OPAC 不可用或 API 异常：回退自带圈地（`providerId = "internal"`），记录 WARN。
 
@@ -91,7 +92,7 @@
 
 1. 未安装任何外部模组时，全部模块可独立运行（内置实现）。
 2. LuckPerms 存在时权限、前缀、后缀生效；移除后回退 OP，不崩溃。
-3. OPAC 存在时 claims 使用 OPAC 数据，自带创建命令禁用。
+3. OPAC 存在时 claims 使用 OPAC 数据，自带创建命令禁用（v1 待办：当前进入 STANDBY）。
 4. LC / Impactor 存在时经济走适配器，内置账户不记账（v1 待办：当前进入 STANDBY）。
 5. TAB 存在时聊天格式让位，禁言仍可用。
 6. FTB 模组存在或缺失都不影响启动；适配器失败只降级。

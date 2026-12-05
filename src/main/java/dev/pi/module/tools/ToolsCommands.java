@@ -75,7 +75,10 @@ public final class ToolsCommands {
                                         .executes(ctx -> economyTop(module, ctx.getSource(),
                                                 IntegerArgumentType.getInteger(ctx, "page")))))
                         .then(Commands.literal("claim")
-                                .executes(ctx -> claimTop(module, ctx.getSource()))));
+                                .executes(ctx -> claimTop(module, ctx.getSource(), 1))
+                                .then(Commands.argument("page", IntegerArgumentType.integer(1))
+                                        .executes(ctx -> claimTop(module, ctx.getSource(),
+                                                IntegerArgumentType.getInteger(ctx, "page"))))));
     }
 
     private static int claimKit(ToolsModule module, CommandSourceStack source, String rawName) {
@@ -222,9 +225,35 @@ public final class ToolsCommands {
         return 1;
     }
 
-    private static int claimTop(ToolsModule module, CommandSourceStack source) {
-        fail(source, "claims 排行榜尚未实现（等待 claims 模块）");
-        return 0;
+    private static int claimTop(ToolsModule module, CommandSourceStack source, int page) {
+        List<dev.pi.api.claim.ClaimProvider.ClaimCount> entries = module.claimTop(100);
+        if (entries.isEmpty()) {
+            fail(source, "claims 模块不可用或暂无数据");
+            return 0;
+        }
+        int pageSize = module.settings().leaderboardPageSize();
+        int pages = Math.max(1, (entries.size() + pageSize - 1) / pageSize);
+        int current = Math.max(1, Math.min(page, pages));
+        success(source, "领地排行 (第 " + current + "/" + pages + " 页)");
+        int start = (current - 1) * pageSize;
+        int end = Math.min(entries.size(), start + pageSize);
+        for (int index = start; index < end; index++) {
+            var entry = entries.get(index);
+            success(source, String.format("%d. %s  %d 块", index + 1, ownerName(source, entry.owner()),
+                    entry.claims()));
+        }
+        return 1;
+    }
+
+    private static String ownerName(CommandSourceStack source, java.util.UUID owner) {
+        ServerPlayer online = source.getServer().getPlayerList().getPlayer(owner);
+        if (online != null) {
+            return online.getGameProfile().getName();
+        }
+        var cache = source.getServer().getProfileCache();
+        return cache == null ? owner.toString()
+                : cache.get(owner).map(profile -> profile.getName() == null
+                        ? owner.toString() : profile.getName()).orElse(owner.toString());
     }
 
     private static boolean enabled(ToolsModule module, CommandSourceStack source) {

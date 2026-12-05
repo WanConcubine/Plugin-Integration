@@ -20,8 +20,8 @@
 | placeholders | PlaceholderAPI（占位符） | MiniPlaceholders（Paper 轻量占位符） | 无 NeoForge 统一替代；TAB 自带占位符体系 | 始终 ACTIVE；v1 不与 TAB 做占位符桥接 | 完成 |
 | menus | DeluxeMenus（配置驱动菜单） | TrMenu（中文社区菜单）、ChestCommands（旧） | 无 | 始终 ACTIVE | 完成 |
 | chat | EssentialsXChat（聊天格式）、EssentialsX（msg/nick） | ChatControl（聊天审核）、DeluxeChat（旧） | TAB（玩家列表/计分板，格式让位） | TAB 存在 → `format=off`（降级），禁言/昵称保留 | 完成 |
-| economy | Vault（经济抽象） | EssentialsX（经济子功能）、CMI（经济子功能）；QuickShop-Hikari / EconomyShopGUI（商店） | Lightman's Currency、Impactor（经济 API） | 检测到 LC/Impactor → 适配模式（不写内置账户）；商店 v1 为内置 GUI 商店 | 完成 |
-| claims | WorldGuard（区域 flags） | GriefPrevention / Residence / Lands / Towny（圈地） | Open Parties and Claims（OPAC）、FTB Chunks（圈地数据） | OPAC / FTB Chunks 存在 → 只读外部圈地，自带创建命令关闭（降级） | 完成 |
+| economy | Vault（经济抽象） | EssentialsX（经济子功能）、CMI（经济子功能）；QuickShop-Hikari / EconomyShopGUI（商店） | Lightman's Currency、Impactor（经济 API） | 检测到 LC/Impactor → v1 STANDBY（适配器待办）；商店 v1 为内置 GUI 商店 | 完成 |
+| claims | WorldGuard（区域 flags） | GriefPrevention / Residence / Lands / Towny（圈地） | Open Parties and Claims（OPAC）、FTB Chunks（圈地数据） | OPAC / FTB Chunks 存在 → v1 STANDBY（适配器待办）；内部圈地可用 | 完成 |
 | tools | MiniMOTD（MOTD）、Maintenance（维护模式）、InvseePlusPlus（查看背包）、PlayerKits 2（礼包）、ajLeaderboards（排行榜） | EnderChest（末影箱查看，同类实现） | 无统一模组替代 | 始终 ACTIVE；子功能独立开关 | 完成 |
 | auth | AuthMe（登录认证） | LoginSecurity | EasyAuth（NeoForge 支持有限，未采用） | `online-mode=true` → STANDBY；离线服 ACTIVE | 完成 |
 | commands（计划） | EssentialsX（基础命令/传送/信息） | CMI（基础命令）、FTB Essentials（模组替代） | FTB Essentials（ARR，仅软兼容） | 冲突别名跳过，模块降级；不硬依赖 | P0，v1 完成 |
