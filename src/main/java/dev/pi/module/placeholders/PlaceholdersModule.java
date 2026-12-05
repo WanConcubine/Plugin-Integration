@@ -22,12 +22,30 @@ public final class PlaceholdersModule implements PiModule {
 
     @Override
     public void onEnable(ModuleContext ctx) {
+        PlaceholderSettings settings = apply(ctx);
+        enabled = true;
+        ctx.logger().info("placeholders enabled (cache_ticks={}, max_recursion={}, unknown=\"{}\")",
+                settings.cacheTicks(), settings.maxRecursion(), settings.unknown());
+    }
+
+    @Override
+    public void reloadConfig(ModuleContext ctx) {
+        if (!enabled) {
+            return;
+        }
+        PlaceholderSettings settings = apply(ctx);
+        ctx.logger().info("placeholders config reloaded (cache_ticks={}, max_recursion={}, unknown=\"{}\")",
+                settings.cacheTicks(), settings.maxRecursion(), settings.unknown());
+    }
+
+    private PlaceholderSettings apply(ModuleContext ctx) {
         PlaceholderSettings settings = new PlaceholderSettings(
                 ctx.config().getInt("cache_ticks", 1),
                 ctx.config().getInt("max_recursion", 8),
                 ctx.config().getInt("max_length", 256),
                 ctx.config().getString("unknown", "")
         );
+        ctx.placeholders().unregisterAll(this);
         ctx.placeholders().configure(settings);
         ctx.placeholders().register("pi", "economy_balance", context -> {
             if (context.player() == null || !ctx.economy().isAvailable()) {
@@ -39,9 +57,7 @@ public final class PlaceholdersModule implements PiModule {
                     ? BigDecimal.valueOf(balance, currency.decimals()).toPlainString()
                     : Long.toString(balance);
         }, this);
-        enabled = true;
-        ctx.logger().info("placeholders enabled (cache_ticks={}, max_recursion={}, unknown=\"{}\")",
-                settings.cacheTicks(), settings.maxRecursion(), settings.unknown());
+        return settings;
     }
 
     @Override

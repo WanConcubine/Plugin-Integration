@@ -76,6 +76,31 @@ public final class AuditModule implements PiModule {
     }
 
     @Override
+    public void reloadConfig(ModuleContext ctx) {
+        logBlocks = ctx.config().getBoolean("log.blocks", true);
+        logContainers = ctx.config().getBoolean("log.containers", true);
+        logCommands = ctx.config().getBoolean("log.commands", true);
+        logSessions = ctx.config().getBoolean("log.sessions", false);
+        logEconomy = ctx.config().getBoolean("log.economy", true);
+        pageSize = Math.max(1, ctx.config().getInt("lookup.page_size", 10));
+        batchLimit = Math.max(1, Math.min(1000, ctx.config().getInt("rollback.batch_limit", 100)));
+        int newRetention = ctx.config().getInt("retention_days", 30);
+        if (newRetention != retentionDays) {
+            retentionDays = newRetention;
+            if (purgeTask != null) {
+                purgeTask.cancel();
+                purgeTask = null;
+            }
+            if (retentionDays > 0 && ready != null) {
+                ready.thenCompose(ignored -> autoPurge());
+                purgeTask = ctx.scheduler().repeatOnServer(6 * 60 * 60 * 20, this::autoPurge);
+            }
+        }
+        ctx.logger().info("audit config reloaded (blocks={}, containers={}, commands={}, sessions={}, economy={}, retention={}d)",
+                logBlocks, logContainers, logCommands, logSessions, logEconomy, retentionDays);
+    }
+
+    @Override
     public void onDisable(ModuleContext ctx) {
         enabled = false;
         if (flushTask != null) {

@@ -27,6 +27,9 @@ public interface PiModule {
     default void onEnable(ModuleContext ctx) {
     }
 
+    default void reloadConfig(ModuleContext ctx) {
+    }
+
     default void onDisable(ModuleContext ctx) {
     }
 

@@ -63,6 +63,12 @@ public final class MenusModule implements PiModule {
     }
 
     @Override
+    public void reloadConfig(ModuleContext ctx) {
+        int count = reload();
+        ctx.logger().info("menus config reloaded: {} menu(s), click_cooldown={}ms", count, clickCooldownMs);
+    }
+
+    @Override
     public void onDisable(ModuleContext ctx) {
         enabled = false;
         lastClicks.clear();

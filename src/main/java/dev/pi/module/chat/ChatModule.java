@@ -77,6 +77,16 @@ public final class ChatModule implements PiModule {
     }
 
     @Override
+    public void reloadConfig(ModuleContext ctx) {
+        this.settings = ChatSettings.from(ctx.config());
+        boolean tab = ctx.integrations().isLoaded("tab");
+        this.formatEnabled = settings.formatEnabled() && !tab;
+        ctx.logger().info("chat config reloaded (format={}, nickname={}, private={}, tab={})",
+                formatEnabled ? "on" : "off", settings.nicknameEnabled(),
+                settings.privateMessageEnabled(), tab);
+    }
+
+    @Override
     public void onDisable(ModuleContext ctx) {
         enabled = false;
         if (listener != null) {

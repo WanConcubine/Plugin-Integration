@@ -161,6 +161,13 @@ public final class ModuleManagerImpl implements ModuleManager {
                 continue;
             }
             applyLive(entry);
+            if (entry.state == ModuleState.ACTIVE) {
+                try {
+                    entry.module.reloadConfig(entry.context);
+                } catch (Exception ex) {
+                    LOG.error("module {} failed to reload config", entry.module.id(), ex);
+                }
+            }
         }
     }
 

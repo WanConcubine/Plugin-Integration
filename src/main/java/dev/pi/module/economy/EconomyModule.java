@@ -64,6 +64,27 @@ public final class EconomyModule implements PiModule {
     }
 
     @Override
+    public void reloadConfig(ModuleContext ctx) {
+        EconomySettings newSettings = EconomySettings.from(ctx.config());
+        VirtualEconomyService old = service;
+        VirtualEconomyService replacement = new VirtualEconomyService(newSettings, store);
+        replacement.setEnabled(true);
+        registry.install(replacement);
+        if (old != null) {
+            old.setEnabled(false);
+            registry.uninstall(old);
+        }
+        this.settings = newSettings;
+        this.service = replacement;
+        if (shop != null) {
+            shop.reload();
+        }
+        ctx.logger().info("economy config reloaded (starting={}, decimals={}, pay={}..{})",
+                newSettings.format(newSettings.startingBalance()), newSettings.decimals(),
+                newSettings.format(newSettings.payMin()), newSettings.format(newSettings.payMax()));
+    }
+
+    @Override
     public void onDisable(ModuleContext ctx) {
         if (service != null) {
             service.setEnabled(false);

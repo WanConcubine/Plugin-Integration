@@ -78,6 +78,18 @@ public final class ToolsModule implements PiModule {
     }
 
     @Override
+    public void reloadConfig(ModuleContext ctx) {
+        this.settings = ToolsSettings.from(ctx.config());
+        this.maintenance = settings.maintenanceEnabled();
+        this.motdLine1 = settings.motdLine1();
+        this.motdLine2 = settings.motdLine2();
+        applyMotd(ServerLifecycleHooks.getCurrentServer());
+        ctx.logger().info("tools config reloaded (motd={}, maintenance={}, kits={}, invsee={}, enderchest={})",
+                settings.motdEnabled(), maintenance, settings.kits().size(),
+                settings.invseeEnabled(), settings.enderchestEnabled());
+    }
+
+    @Override
     public void onDisable(ModuleContext ctx) {
         enabled = false;
         if (listener != null) {

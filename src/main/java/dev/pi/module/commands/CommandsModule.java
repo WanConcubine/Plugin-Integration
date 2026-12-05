@@ -53,6 +53,17 @@ public final class CommandsModule implements PiModule {
     }
 
     @Override
+    public void reloadConfig(ModuleContext ctx) {
+        this.settings = CommandsSettings.from(ctx.config());
+        if (teleport != null) {
+            teleport.cancelAll();
+        }
+        this.teleport = new TeleportService(settings, store, ctx.scheduler());
+        ctx.logger().info("commands config reloaded (homes={}, warps={}, tpa={}, rtp={})",
+                settings.homesEnabled(), settings.warpsEnabled(), settings.tpaEnabled(), settings.rtpEnabled());
+    }
+
+    @Override
     public void onDisable(ModuleContext ctx) {
         if (teleport != null) {
             teleport.cancelAll();
