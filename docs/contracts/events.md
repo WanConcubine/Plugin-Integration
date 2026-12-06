@@ -181,18 +181,9 @@ public final class PiAuthLoginEvent extends Event {
 
 ## 9. 世界事件
 
-定义与完整语义见 [worlds.md](worlds.md) §10：
+当前已实现 `PiWorldRuleChangeEvent`；`PiWorldActionEvent` 随多世界生命周期一起规划。完整语义见 [worlds.md](worlds.md) §10：
 
 ```java
-package dev.pi.api.event;
-
-public final class PiWorldActionEvent extends Event implements ICancellableEvent {
-    UUID actor;          // 可为 null
-    Action action;       // CREATE / DELETE / LOAD / UNLOAD / TELEPORT
-    String world;        // 维度 key
-    String backend;      // runtime | pool
-}
-
 public final class PiWorldRuleChangeEvent extends Event implements ICancellableEvent {
     String world;
     String rule;
@@ -202,7 +193,7 @@ public final class PiWorldRuleChangeEvent extends Event implements ICancellableE
 }
 ```
 
-- 主线程、动作执行前触发；取消即拒绝。
+- 主线程、覆盖设置/重置前触发；取消即拒绝。
 - 全局规则传播不触发 `PiWorldRuleChangeEvent`。
 
 ## 10. 版本与扩展

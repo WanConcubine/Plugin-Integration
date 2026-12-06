@@ -39,4 +39,5 @@
 - 2026-12-05：新增 [worlds 模块契约](contracts/worlds.md)：多世界 runtime-first、最小预注册池兜底、每世界 GameRules 附加覆盖（默认原版）、时间/天气策略与 spike 门禁；未实现。
 - 2026-12-05：worlds spike 完成：runtime 创建/卸载/删除/同名重建通过；Dev 客户端进入 `pi:spike_test` 并持续正常操作，无断线；mixin 规则覆盖/传播/解绑通过。已知问题：首建约 9s 主线程阻塞、出生点错误、需异步准备；池默认改为 0。详见 worlds.md §17。
 - 2026-12-05：worlds 契约补充线程/性能与通知：服务端不使用 GPU；create/load 不得主线程阻塞；卸载/删除必须先 chat 提示（可配 title/音效）再迁移；新增 §18/§19。
-- 当前：骨架 + audit v1 + placeholders v1 + commands v1 + menus v1 + economy v1 + chat v1 + tools v1 + claims v1 已完成；`/pi reload` 全模块配置热重载；worlds 契约待 spike；下一步客户端冒烟（TPA/菜单/RTP/商店/聊天/背包/圈地保护）。
+- 2026-12-05：worlds **规则层 v1 完成**：mixin per-world GameRules、默认原版透传、20 tick 全局传播、`/pi worlds list|info|rules|reload`、`PiWorldRuleChangeEvent`、`worlds.yml rules` 持久化；RCON 验证覆盖/传播/reset/reload。多世界生命周期暂停：runtime 构造触发 chunk/POI 死锁，待最小池/现成模组 spike；相关命令暂不注册。
+- 当前：骨架 + audit v1 + placeholders v1 + commands v1 + menus v1 + economy v1 + chat v1 + tools v1 + claims v1 + worlds 规则层 v1 完成；下一步客户端冒烟与 worlds 生命周期路线评估。

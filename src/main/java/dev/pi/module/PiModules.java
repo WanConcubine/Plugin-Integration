@@ -11,6 +11,7 @@ import dev.pi.module.economy.EconomyModule;
 import dev.pi.module.menus.MenusModule;
 import dev.pi.module.placeholders.PlaceholdersModule;
 import dev.pi.module.tools.ToolsModule;
+import dev.pi.module.worlds.WorldsModule;
 
 import java.util.List;
 
@@ -30,6 +31,7 @@ public final class PiModules {
                 new EconomyModule(economyRegistry),
                 new ClaimsModule(claimRegistry),
                 new ToolsModule(),
+                new WorldsModule(),
                 new StubModule("auth")
         );
     }

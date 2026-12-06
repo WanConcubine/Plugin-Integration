@@ -2,8 +2,8 @@
 
 - 版本：v0.1 草案
 - 模块 id：`worlds`
-- 状态：Spike 已通过（2026-12-05），未实现
-- 优先级：P1（优先于 auth；依赖 rules 覆盖层 spike）
+- 状态：**规则层 v1 已实现**；多世界生命周期暂停（runtime 构造会触发 chunk/POI 死锁，待池/现成模组 spike）
+- 优先级：P1（规则层优先交付）
 - 对标：Multiverse-Core（Bukkit/Paper 多世界）、Multiworld 模组；原版 datapack 维度
 - 关联：[模块 SPI](module-spi.md)、[模块行为契约](modules.md)、[事件](events.md)、[配置](config.md)、[命令与权限](commands-permissions.md)、[模块与对标映射](module-plugin-map.md)
 
@@ -177,11 +177,26 @@
 
 ## 8. 配置 `worlds.yml`
 
+当前规则层配置（多世界配置字段暂未启用）：
+
 ```yaml
+rules:
+  minecraft:the_nether:
+    keepInventory: "false"
+  minecraft:the_end:
+    doDaylightCycle: "false"
+```
+
+- `rules.<dimension>.<rule>` 是显式覆盖；缺省表示继承全局。
+- 命令修改规则后写回本文件。
+- 多世界生命周期的 `backend/pool/worlds` 配置为规划字段，当前不读取、不生效。
+
+```yaml
+# 规划（当前不启用）
 backend: auto            # auto | runtime | pool
-provider: internal       # internal | auto；auto 检测到外部多世界管理模组时 STANDBY
+provider: internal
 pool:
-  size: 0                # 兜底槽位；spike 后默认 0；runtime 回归失败时再设 1；修改需重启
+  size: 0
 defaults:
   fallback_world: minecraft:overworld
   load_on_start: true
@@ -189,62 +204,39 @@ defaults:
     unload: "&e世界 %world% 正在卸载，已传送回 %fallback%"
     delete: "&c世界 %world% 即将删除，数据不可恢复；已传送回 %fallback%"
     title: false
-    sound: ""            # 例如 minecraft:block.note_block.pling
-
-worlds:
-  resource:
-    display_name: "资源世界"
-    dimension_type: minecraft:overworld
-    generator: noise
-    seed: 0
-    load_on_start: true
-    border: 29999984
-    rules:
-      keepInventory: true
-    time:
-      mode: inherit      # inherit | fixed
-      ticks: 6000
-    weather:
-      mode: inherit      # inherit | clear | rain | thunder
+    sound: ""
 ```
-
-- `worlds.<name>.rules` 是显式覆盖；空/缺省表示继承全局。
-- 命令修改规则/时间/天气后写回本文件，保留其他键。
-- 受管世界不存在于配置但目录存在：默认不自动接管，需显式 `import`（后续）。
-- 非法配置：该世界跳过并 ERROR，不影响其他世界。
 
 ## 9. 命令与权限
 
 ### 玩家
 
-- `/world list`
-- `/world tp <name>`
-- `/world info [name]`
+- `/world list`、`/world tp <name>`、`/world info [name]`：**规划（多世界生命周期，当前未注册）**
 
-### 管理（OP / `pi.worlds.manage`）
+### 规则层（当前已注册）
 
 - `/pi worlds list`
-- `/pi worlds info <name>`
+- `/pi worlds info <dimension>`
+- `/pi worlds rules <dimension> list`
+- `/pi worlds rules <dimension> set <rule> <value>`
+- `/pi worlds rules <dimension> reset [rule]`
+- `/pi worlds reload`
+
+### 多世界生命周期（规划，当前未注册）
+
 - `/pi worlds create <name> <dimensionType> [generator] [seed]`
 - `/pi worlds delete <name> confirm`
 - `/pi worlds load <name>`
 - `/pi worlds unload <name>`
 - `/pi worlds tp <player> <name>`
-- `/pi worlds rules <world> list`
-- `/pi worlds rules <world> set <rule> <value>`
-- `/pi worlds rules <world> reset [rule]`
-- `/pi worlds time <world> inherit|fixed <ticks>`
-- `/pi worlds weather <world> inherit|clear|rain|thunder`
-- `/pi worlds reload`
-
-- 规则命令的 `<world>` 参数接受受管世界名或维度 key（如 `resource`、`minecraft:the_nether`）；两者都存在时优先受管世界名。
+- `/pi worlds time/weather ...`
 
 ### 权限
 
 | 节点 | 默认 | 说明 |
 |---|---|---|
-| `pi.worlds.teleport` | true | `/world list|tp|info` |
-| `pi.worlds.manage` | OP | 创建/删除/加载/卸载/规则/时间/天气 |
+| `pi.worlds.teleport` | true | `/world list|tp|info`（规划） |
+| `pi.worlds.manage` | OP | 规则与多世界管理 |
 | `pi.worlds.bypass` | OP | 预留：无视世界限制/边界（后续） |
 
 - `/world` 与 `/pi worlds` 冲突时按全局命令冲突策略跳过，模块降级并记录 WARN。
@@ -272,6 +264,7 @@ public final class PiWorldRuleChangeEvent extends Event implements ICancellableE
 - 在主线程、动作执行前触发；取消即拒绝。
 - 生命周期事件不可修改存档内容。
 - 规则变化事件在覆盖设置/重置时触发；全局传播不触发（避免噪声）。
+- **当前实现**：`PiWorldRuleChangeEvent` 已实现；`PiWorldActionEvent` 随多世界生命周期一起规划。
 
 ## 11. 持久化
 
@@ -332,14 +325,14 @@ public final class PiWorldRuleChangeEvent extends Event implements ICancellableE
 
 ## 16. 实现阶段
 
-| 阶段 | 内容 | 前置 |
-|---|---|---|
-| 0 | Spike A–D | 无 |
-| 1 | RuleSet + mixin + `/pi worlds rules` + 持久化 | Gate D |
-| 2 | runtime 生命周期（create/load/unload/tp/delete） | Gate A/B/C |
-| 3 | pool 兜底（若需要） | Gate A 结果 |
-| 4 | 时间/天气策略 | 阶段 1 |
-| 5 | 文档、RCON/客户端验收、热重载矩阵 | 2–4 |
+| 阶段 | 内容 | 前置 | 状态 |
+|---|---|---|---|
+| 0 | Spike A–D | 无 | 完成（见 §17） |
+| 1 | RuleSet + mixin + `/pi worlds rules` + 持久化 | Gate D | **完成（规则层 v1）** |
+| 2 | runtime 生命周期（create/load/unload/tp/delete） | Gate A/B/C | 暂停：runtime 构造触发 chunk/POI 死锁 |
+| 3 | pool / 外部多世界模组 | 重新 spike | 待做 |
+| 4 | 时间/天气策略 | 阶段 1 | 待做 |
+| 5 | 文档、RCON/客户端验收、热重载矩阵 | 2–4 | 部分完成（规则层） |
 
 ## 17. Spike 结果（2026-12-05，NeoForge 21.1.265）
 
@@ -364,7 +357,15 @@ public final class PiWorldRuleChangeEvent extends Event implements ICancellableE
 8. **spike 卸载/删除没有 chat 提示**，仅静默传送；正式实现必须按 §7.2/§7.3 通知玩家。
 9. 正式实现必须满足 §18 的线程/性能约束，不能把 spawn/chunk 准备阻塞在主线程。
 
-结论：runtime-first 可行，`pool.size` 默认改为 0；保留 pool 作为回归兜底。正式实现按 §16 阶段推进，先修主线程阻塞、出生点与提示。
+结论：runtime 反射构造 `ServerLevel` 会破坏原版 chunk/POI 初始化顺序，正式实现暂停多世界生命周期；当前交付**规则层 v1**，后续评估最小预注册池或现成多世界模组。
+
+### 规则层 v1 验收（2026-12-05）
+
+- 默认无覆盖：所有维度 `getGameRules()` 返回原版共享实例。
+- `/pi worlds rules minecraft:the_nether set keepInventory false` 后：该维度 effective=false，全局仍 true；其他维度仍 true。
+- 全局 `/gamerule doDaylightCycle false` 后 ≤20 tick，未覆盖维度同步；nether 的 keepInventory 覆盖保持；`reset` 后回到全局。
+- `/pi worlds reload` / `/pi reload` 生效；`worlds.yml` 仅保存 `rules`；不注册任何 create/delete/load/unload/tp 命令。
+- 服务端回归通过；未启动客户端。
 
 ## 18. 线程与性能
 

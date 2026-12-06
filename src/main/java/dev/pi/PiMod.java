@@ -40,9 +40,6 @@ public final class PiMod {
 
     private void onRegisterCommands(RegisterCommandsEvent event) {
         PiCommands.register(event.getDispatcher(), modules, services);
-        if (Boolean.getBoolean("pi.spike")) {
-            dev.pi.spike.SpikeCommands.register(event.getDispatcher());
-        }
     }
 
     private void onServerStarted(ServerStartedEvent event) {

@@ -1,6 +1,6 @@
 package dev.pi.mixin;
 
-import dev.pi.spike.SpikeWorldRules;
+import dev.pi.module.worlds.WorldRulesService;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,11 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class LevelGameRulesMixin {
 
     @Inject(method = "getGameRules", at = @At("HEAD"), cancellable = true)
-    private void pi$spikeWorldRules(CallbackInfoReturnable<GameRules> cir) {
-        if (!Boolean.getBoolean("pi.spike")) {
-            return;
-        }
-        GameRules rules = SpikeWorldRules.rulesFor((Level) (Object) this);
+    private void pi$worldRules(CallbackInfoReturnable<GameRules> cir) {
+        GameRules rules = WorldRulesService.rulesFor((Level) (Object) this);
         if (rules != null) {
             cir.setReturnValue(rules);
         }

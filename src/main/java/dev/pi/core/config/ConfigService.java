@@ -22,7 +22,7 @@ import java.util.Map;
 public final class ConfigService {
 
     private static final List<String> MODULE_IDS = List.of(
-            "audit", "placeholders", "menus", "chat", "economy", "claims", "tools", "auth"
+            "audit", "placeholders", "menus", "chat", "economy", "claims", "tools", "worlds", "auth"
     );
 
     private final Path directory;
@@ -271,6 +271,14 @@ public final class ConfigService {
                   mob_griefing: deny
                   entry: allow
                   item_pickup: allow
+                """);
+        writeIfMissing("worlds.yml", """
+                # PI Suite worlds：仅每世界 GameRules 覆盖；多世界生命周期另行设计
+                # 例：
+                # rules:
+                #   minecraft:the_nether:
+                #     keepInventory: "false"
+                rules: {}
                 """);
         writeIfMissing("menus.yml", """
                 click_cooldown_ms: 250

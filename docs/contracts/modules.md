@@ -575,4 +575,4 @@ restrictions:
 - 时间/天气：默认 inherit；可选 fixed，仅对目标维度生效。
 - 不在 v1：运行时新增维度类型、自定义生成器、传送门、跨服。
 - 完整契约见 [worlds.md](worlds.md)。
-- 状态：设计待 spike，未实现。
+- **实现状态**：规则层 v1 已实现（mixin 覆盖、20 tick 传播、`/pi worlds rules`、持久化、热重载）；多世界生命周期暂停，runtime 构造触发 chunk/POI 死锁，待池/现成模组 spike。

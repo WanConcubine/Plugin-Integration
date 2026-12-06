@@ -117,7 +117,7 @@ pay:
 
 ### 3.3 其他模块
 
-`placeholders.yml`、`menus.yml`、`chat.yml`、`claims.yml`、`tools.yml`、`auth.yml` 的完整字段与默认值见 [modules.md](modules.md)；`worlds.yml`（多世界与每世界规则）见 [worlds.md](worlds.md)。
+`placeholders.yml`、`menus.yml`、`chat.yml`、`claims.yml`、`tools.yml`、`auth.yml` 的完整字段与默认值见 [modules.md](modules.md)；`worlds.yml`（当前仅每世界规则覆盖）见 [worlds.md](worlds.md)。
 
 ## 4. 加载与校验
 

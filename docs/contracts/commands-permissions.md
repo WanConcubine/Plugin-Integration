@@ -50,15 +50,8 @@
 │   └── top <economy|claim> [page]
 ├── worlds
 │   ├── list
-│   ├── info <name>
-│   ├── create <name> <dimensionType> [generator] [seed]
-│   ├── delete <name> confirm
-│   ├── load <name>
-│   ├── unload <name>
-│   ├── tp <player> <name>
-│   ├── rules <world> list|set <rule> <value>|reset [rule]
-│   ├── time <world> inherit|fixed <ticks>
-│   ├── weather <world> inherit|clear|rain|thunder
+│   ├── info <dimension>
+│   ├── rules <dimension> list|set <rule> <value>|reset [rule]
 │   └── reload
 └── auth
     └── unlock <player>
@@ -71,7 +64,7 @@
 /balance  /pay <player> <amount>  /baltop  /shop
 /kit <name>
 /claim  /unclaim  /claim list  /claim trust <player>  /claim flag <flag> <value>
-/world list  /world tp <name>  /world info [name]
+<!-- /world list|tp|info：多世界生命周期未实现，暂不注册 -->
 /msg <player> <text>  /reply <text>  /nick <name>
 /login <password>  /register <password> <password>  /logout  /changepassword <old> <new>
 ```
