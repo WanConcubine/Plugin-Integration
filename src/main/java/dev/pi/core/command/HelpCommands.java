@@ -11,6 +11,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -155,11 +156,28 @@ public final class HelpCommands {
             }
             source.sendSuccess(() -> line(help), false);
         }
-        if (pages > 1) {
-            String next = current >= pages ? "1" : Integer.toString(current + 1);
-            source.sendSuccess(() -> Component.literal("§8下一页: §7/" + activeRoot + " " + next), false);
+        MutableComponent footer = Component.literal("");
+        if (current > 1) {
+            footer.append(pageButton("« 上一页", current - 1));
+        } else {
+            footer.append(Component.literal("§8« 上一页"));
         }
+        footer.append(Component.literal(" §8| §7第 " + current + "/" + pages + " 页 §8| "));
+        if (current < pages) {
+            footer.append(pageButton("下一页 »", current + 1));
+        } else {
+            footer.append(Component.literal("§8下一页 »"));
+        }
+        source.sendSuccess(() -> footer, false);
         return 1;
+    }
+
+    private static MutableComponent pageButton(String text, int page) {
+        return Component.literal("§e" + text).withStyle(style -> style
+                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
+                        "/" + activeRoot + " " + page))
+                .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                        Component.literal("§7点击翻到第 " + page + " 页"))));
     }
 
     private static int detail(CommandDispatcher<CommandSourceStack> dispatcher,
