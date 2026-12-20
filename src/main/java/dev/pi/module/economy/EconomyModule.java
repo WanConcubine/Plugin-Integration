@@ -110,6 +110,13 @@ public final class EconomyModule implements PiModule {
                 currentSettings.startingBalance());
     }
 
+    public void clearPlayerState(UUID player) {
+        ShopService current = shop;
+        if (current != null) {
+            current.clearPlayer(player);
+        }
+    }
+
     public void updateName(UUID account, String name) {
         EconomyStore current = store;
         if (current != null) {

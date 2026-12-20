@@ -97,6 +97,7 @@ public final class ChatListener {
     public void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (module.isEnabled() && event.getEntity() instanceof ServerPlayer player) {
             module.broadcastQuit(player);
+            module.forgetPlayer(player.getUUID());
         }
     }
 

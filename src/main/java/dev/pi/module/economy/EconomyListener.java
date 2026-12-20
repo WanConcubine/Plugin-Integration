@@ -18,4 +18,11 @@ public final class EconomyListener {
             module.ensureAccount(player);
         }
     }
+
+    @SubscribeEvent
+    public void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            module.clearPlayerState(player.getUUID());
+        }
+    }
 }

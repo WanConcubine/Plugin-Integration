@@ -26,6 +26,7 @@ public final class CommandsListener {
         if (event.getEntity() instanceof ServerPlayer player) {
             module.store().seenLogout(player.getUUID());
             module.teleport().cancelOnLogout(player);
+            module.onPlayerLogout(player.getUUID());
         }
     }
 

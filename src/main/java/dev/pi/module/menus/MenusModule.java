@@ -101,18 +101,7 @@ public final class MenusModule implements PiModule {
         }
         clickCooldownMs = Math.max(0, ctx.config().getInt("click_cooldown_ms", 250));
         defaultSize = clampSize(ctx.config().getInt("default_size", 27));
-        if (ctx.config().raw().get("menu_item") instanceof Map<?, ?>) {
-            String menuId = ctx.config().getString("menu_item.menu", "main").trim().toLowerCase(Locale.ROOT);
-            trigger = new MenuTriggerSettings(
-                    ctx.config().getBoolean("menu_item.enabled", true),
-                    menuId.isEmpty() ? "main" : menuId,
-                    ctx.config().getString("menu_item.material", "minecraft:compass").trim(),
-                    ctx.config().getString("menu_item.name", "&a服务器菜单"),
-                    ctx.config().getStringList("menu_item.lore"),
-                    ctx.config().getBoolean("menu_item.glow", true));
-        } else {
-            trigger = MenuTriggerSettings.defaults();
-        }
+        trigger = MenuTriggerSettings.from(ctx.config());
     }
 
     private Path menuDirectory() {
@@ -396,6 +385,10 @@ public final class MenusModule implements PiModule {
         player.getInventory().setChanged();
         player.displayClientMessage(Component.literal("已获得菜单物品"), false);
         return true;
+    }
+
+    void clearPlayerState(UUID player) {
+        lastClicks.remove(player);
     }
 
     public boolean isEnabled() {

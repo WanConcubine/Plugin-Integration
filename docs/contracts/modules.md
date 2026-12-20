@@ -156,7 +156,8 @@ menu_item:
 菜单物品（打开菜单的媒介）：
 
 - 默认 `minecraft:compass`，通过物品 `custom_data.pi_menu_item=<菜单id>` 标记识别，不依赖显示名称；名称 / lore 支持占位符。
-- 玩家主手或副手右键空气或方块即打开目标菜单并取消原版交互（方块交互优先被菜单物品拦截）。
+- 玩家主手或副手右键空气、方块或实体即打开目标菜单并取消原版交互（方块/实体交互优先被菜单物品拦截）。
+- 菜单 id 保留字：`item`（被 `/menu item` 占用，加载时跳过并 WARN）。
 - 允许丢弃（不做丢弃 / 移动拦截）；`menu_item.enabled=false` 时已有物品不再触发，`/menu item` 拒绝发放。
 - `/menu item` 仅在玩家背包（含盔甲槽、副手与光标物品）中没有菜单物品时发放 1 个，避免重复刷取。
 - 修改 `menu` 目标、材质、名称与 lore 只影响新发放 / 新领取的物品；旧物品仍按自身标记里的菜单 id 打开。
@@ -213,7 +214,8 @@ conditions:
 **实现状态（2026-12-20）**
 
 - 已实现：`menus.yml` 全局配置、`menus/<id>.yml` 菜单文件、默认 `main.yml` 生成；物品/标题/lore 占位符；动作 `command` / `console` / `message` / `open_menu` / `close` / `sound`；条件 `permission` / `placeholder`；点击冷却；`PiMenuOpenEvent`；`/pi menu reload`。
-- 2026-12-20 新增菜单物品媒介：`menu_item` 配置（默认指南针、右键空气/方块打开 `main`）、`custom_data.pi_menu_item` 标记识别、`/menu item` 防重复获取；`/pi reload` 热重载配置。已由服务端验证配置解析与命令，客户端右键打开待玩家实测。
+- 2026-12-20 新增菜单物品媒介：`menu_item` 配置（默认指南针、右键空气/方块/实体打开 `main`）、`custom_data.pi_menu_item` 标记识别、`/menu item` 防重复获取；`/pi reload` 热重载配置。已由服务端验证配置解析与命令，客户端右键打开待玩家实测。
+- 登录/登出清理：玩家登出时移除点击冷却/快速右键记录；菜单默认值统一由 `MenuTriggerSettings.from(...)` 提供。
 - 已实测：菜单加载/reload、默认文件生成、控制台玩家校验；GUI 点击与动作因无客户端未实测。
 - 权限现状：菜单 permission 与条件 permission 在无 LuckPerms 时按 OP 处理。
 - v1 未实现：物品 `give` 动作、菜单内翻页/动态列表、GUI 级物品移动（当前锁定）。

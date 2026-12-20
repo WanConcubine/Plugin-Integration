@@ -43,4 +43,5 @@
 - 2026-12-05：`/help` 接管完成：默认替换原版帮助，中文分类/分页/命令详情/点击补全；`help.override_vanilla=false` 时保留原版并使用 `/pihelp`；RCON 验证分页、详情、原版命令回退与 `/pihelp`。
 - 2026-12-20：菜单物品媒介：`menus.yml` 新增 `menu_item`（默认指南针，`custom_data.pi_menu_item` 标记，右键空气/方块打开 `main`，允许丢弃）；`/menu item` 仅在背包/副手/光标无菜单物品时发放 1 个；tools 礼包支持 `pi:menu_item` 特殊物品与 `auto_give`（`starter` 首次进服自动发放一次，落 `pi_tools_kit_auto_claims`）；`/pi reload` 热重载配置。实机验证通过。
 - 2026-12-20：tools 礼包一次性领取与冷却写入改为异步落盘（失败重试 3 次并记 ERROR），登录/命令主线程不再 `.join()` 等待 SQLite。
+- 2026-12-20：代码审查清理：菜单物品支持右键实体；菜单默认值收敛到 `MenuTriggerSettings`；保留菜单 id `item` 校验；登出清理 menus/shop 点击冷却、chat reply、commands AFK/TPA 状态；抽取 auto_give 发放 helper。
 - 当前：骨架 + audit v1 + placeholders v1 + commands v1 + menus v1 + economy v1 + chat v1 + tools v1 + claims v1 + worlds 规则层 v1 完成；`/help` 接管；下一步客户端冒烟与 worlds 生命周期路线评估。

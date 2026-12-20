@@ -174,6 +174,11 @@ public final class ChatModule implements PiModule {
         replies.put(to, from);
     }
 
+    public void forgetPlayer(UUID player) {
+        replies.entrySet().removeIf(entry ->
+                entry.getKey().equals(player) || entry.getValue().equals(player));
+    }
+
     public boolean setNickname(ServerPlayer player, String raw) {
         if (!settings.nicknameEnabled()) {
             message(player, "昵称功能已禁用");

@@ -1,6 +1,10 @@
 package dev.pi.module.menus;
 
+import dev.pi.api.module.ModuleConfig;
+
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 record MenuTriggerSettings(
         boolean enabled,
@@ -10,8 +14,29 @@ record MenuTriggerSettings(
         List<String> lore,
         boolean glow
 ) {
+    private static final boolean DEFAULT_ENABLED = true;
+    private static final String DEFAULT_MENU = "main";
+    private static final String DEFAULT_MATERIAL = "minecraft:compass";
+    private static final String DEFAULT_NAME = "&a服务器菜单";
+    private static final List<String> DEFAULT_LORE = List.of("&7右键打开菜单");
+    private static final boolean DEFAULT_GLOW = true;
+
     static MenuTriggerSettings defaults() {
-        return new MenuTriggerSettings(true, "main", "minecraft:compass", "&a服务器菜单",
-                List.of("&7右键打开菜单"), true);
+        return new MenuTriggerSettings(DEFAULT_ENABLED, DEFAULT_MENU, DEFAULT_MATERIAL,
+                DEFAULT_NAME, DEFAULT_LORE, DEFAULT_GLOW);
+    }
+
+    static MenuTriggerSettings from(ModuleConfig config) {
+        if (!(config.raw().get("menu_item") instanceof Map<?, ?>)) {
+            return defaults();
+        }
+        String menuId = config.getString("menu_item.menu", DEFAULT_MENU).trim().toLowerCase(Locale.ROOT);
+        return new MenuTriggerSettings(
+                config.getBoolean("menu_item.enabled", DEFAULT_ENABLED),
+                menuId.isEmpty() ? DEFAULT_MENU : menuId,
+                config.getString("menu_item.material", DEFAULT_MATERIAL).trim(),
+                config.getString("menu_item.name", DEFAULT_NAME),
+                config.getStringList("menu_item.lore"),
+                config.getBoolean("menu_item.glow", DEFAULT_GLOW));
     }
 }

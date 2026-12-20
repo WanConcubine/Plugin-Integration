@@ -4,6 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import java.util.Map;
@@ -29,6 +30,25 @@ final class MenusListener {
         handle(event, event.getItemStack());
     }
 
+    @SubscribeEvent
+    public void onEntityInteract(PlayerInteractEvent.EntityInteract event) {
+        handle(event, event.getItemStack());
+    }
+
+    @SubscribeEvent
+    public void onEntityInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
+        handle(event, event.getItemStack());
+    }
+
+    @SubscribeEvent
+    public void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            UUID id = player.getUUID();
+            lastUse.remove(id);
+            module.clearPlayerState(id);
+        }
+    }
+
     private void handle(PlayerInteractEvent event, ItemStack stack) {
         if (event.getLevel().isClientSide()) {
             return;
@@ -49,12 +69,22 @@ final class MenusListener {
             lastUse.put(player.getUUID(), now);
             module.openMenu(player, menuId, "item");
         }
+        cancel(event);
+    }
+
+    private static void cancel(PlayerInteractEvent event) {
         if (event instanceof PlayerInteractEvent.RightClickBlock block) {
             block.setCanceled(true);
             block.setCancellationResult(InteractionResult.SUCCESS);
         } else if (event instanceof PlayerInteractEvent.RightClickItem item) {
             item.setCanceled(true);
             item.setCancellationResult(InteractionResult.SUCCESS);
+        } else if (event instanceof PlayerInteractEvent.EntityInteract interact) {
+            interact.setCanceled(true);
+            interact.setCancellationResult(InteractionResult.SUCCESS);
+        } else if (event instanceof PlayerInteractEvent.EntityInteractSpecific specific) {
+            specific.setCanceled(true);
+            specific.setCancellationResult(InteractionResult.SUCCESS);
         }
     }
 }

@@ -194,6 +194,10 @@ public final class ShopService {
         return raw == null ? "" : raw.replace('&', '§');
     }
 
+    public void clearPlayer(UUID player) {
+        lastClicks.remove(player);
+    }
+
     public void clear() {
         lastClicks.clear();
     }

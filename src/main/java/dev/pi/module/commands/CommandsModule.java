@@ -157,6 +157,12 @@ public final class CommandsModule implements PiModule {
         }
     }
 
+    public void onPlayerLogout(UUID player) {
+        afk.remove(player);
+        tpaRequests.entrySet().removeIf(entry ->
+                entry.getKey().equals(player) || entry.getValue().from().equals(player));
+    }
+
     public boolean toggleTpa(ServerPlayer player) {
         UUID id = player.getUUID();
         if (tpaDisabled.remove(id)) {

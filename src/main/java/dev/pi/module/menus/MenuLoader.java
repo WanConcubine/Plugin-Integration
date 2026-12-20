@@ -16,11 +16,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public final class MenuLoader {
 
     private static final Logger LOG = LoggerFactory.getLogger("pi.menus");
     private static final Yaml YAML = new Yaml(new SafeConstructor(new LoaderOptions()));
+    private static final Set<String> RESERVED_IDS = Set.of("item");
 
     private MenuLoader() {
     }
@@ -53,6 +55,10 @@ public final class MenuLoader {
             String fileName = file.getFileName().toString();
             String fallbackId = fileName.substring(0, fileName.length() - 4).toLowerCase(Locale.ROOT);
             String id = string(map.get("id"), fallbackId).toLowerCase(Locale.ROOT);
+            if (RESERVED_IDS.contains(id)) {
+                LOG.warn("menu file {} uses reserved id '{}'; skipped", file, id);
+                return null;
+            }
             String title = string(map.get("title"), id);
             int size = clampSize(integer(map.get("size"), defaultSize));
             String permission = optionalString(map.get("permission"));

@@ -156,12 +156,11 @@ public final class ToolsModule implements PiModule {
                 message(player, "该礼包仅自动发放一次，你已领取过");
                 return false;
             }
-            int given = giveItems(player, kit);
+            int given = grantAutoKit(player, kit);
             if (given <= 0) {
                 message(player, "礼包配置无效或物品无法发放");
                 return false;
             }
-            persistAutoClaimed(player.getUUID(), kit.name());
             message(player, "已领取礼包 " + kit.name() + "（" + given + " 件）");
             return true;
         }
@@ -197,13 +196,20 @@ public final class ToolsModule implements PiModule {
             if (autoClaimed.contains(key)) {
                 continue;
             }
-            int given = giveItems(player, kit);
+            int given = grantAutoKit(player, kit);
             if (given <= 0) {
                 continue;
             }
-            persistAutoClaimed(player.getUUID(), kit.name());
             message(player, "已自动发放新手礼包 " + kit.name() + "（" + given + " 件）");
         }
+    }
+
+    private int grantAutoKit(ServerPlayer player, ToolsSettings.KitDefinition kit) {
+        int given = giveItems(player, kit);
+        if (given > 0) {
+            persistAutoClaimed(player.getUUID(), kit.name());
+        }
+        return given;
     }
 
     private void persistAutoClaimed(UUID player, String kit) {
