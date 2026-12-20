@@ -64,13 +64,14 @@
 /balance  /pay <player> <amount>  /baltop  /shop
 /kit <name>
 /claim  /unclaim  /claim list  /claim trust <player>  /claim flag <flag> <value>
-<!-- /world list|tp|info：多世界生命周期未实现，暂不注册 -->
+/help [页码|命令]
 /msg <player> <text>  /reply <text>  /nick <name>
 /login <password>  /register <password> <password>  /logout  /changepassword <old> <new>
 ```
 
 - `/msg` 使用原版命令（不重复注册）；chat 模块通过命令事件执行禁言拦截并追踪 `/reply` 目标。
 - `/reply`、`/nick` 由 chat 模块注册。
+- `/help` 默认接管原版帮助：分类分页、命令详情、点击补全；`commands.yml` 的 `help.override_vanilla=false` 时保留原版 `/help`，改用 `/pihelp`。
 
 ## 2. 权限节点
 

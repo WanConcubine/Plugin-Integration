@@ -119,6 +119,14 @@ pay:
 
 `placeholders.yml`、`menus.yml`、`chat.yml`、`claims.yml`、`tools.yml`、`auth.yml` 的完整字段与默认值见 [modules.md](modules.md)；`worlds.yml`（当前仅每世界规则覆盖）见 [worlds.md](worlds.md)。
 
+`commands.yml` 的 `help`：
+
+```yaml
+help:
+  override_vanilla: true   # true=接管 /help；false=保留原版并使用 /pihelp
+  page_size: 8
+```
+
 ## 4. 加载与校验
 
 顺序：

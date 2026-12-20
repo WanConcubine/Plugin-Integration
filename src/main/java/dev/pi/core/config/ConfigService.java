@@ -226,6 +226,9 @@ public final class ConfigService {
                   speed: true
                 aliases:
                   mode: auto
+                help:
+                  override_vanilla: true
+                  page_size: 8
                 """);
         writeIfMissing("economy.yml", """
                 # PI Suite economy（金额均为最小单位；decimals 只影响展示与输入换算）

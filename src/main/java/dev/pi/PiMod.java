@@ -1,6 +1,7 @@
 package dev.pi;
 
 import dev.pi.api.PiLogger;
+import dev.pi.core.command.HelpCommands;
 import dev.pi.core.command.PiCommands;
 import dev.pi.core.config.ConfigService;
 import dev.pi.core.module.ModuleManagerImpl;
@@ -21,12 +22,13 @@ public final class PiMod {
     public static final String MOD_ID = "pi";
 
     private final Services services;
+    private final ConfigService config;
     private final ModuleManagerImpl modules;
 
     public PiMod(IEventBus modBus, ModContainer container) {
         this.services = new Services();
         PiLogger logger = services.logger("core");
-        ConfigService config = new ConfigService(FMLPaths.CONFIGDIR.get().resolve("pi"), logger);
+        this.config = new ConfigService(FMLPaths.CONFIGDIR.get().resolve("pi"), logger);
         this.modules = new ModuleManagerImpl(config, services,
                 PiModules.all(services.economyRegistry, services.claimRegistry));
 
@@ -40,6 +42,7 @@ public final class PiMod {
 
     private void onRegisterCommands(RegisterCommandsEvent event) {
         PiCommands.register(event.getDispatcher(), modules, services);
+        HelpCommands.register(event.getDispatcher(), config.moduleConfig("commands"));
     }
 
     private void onServerStarted(ServerStartedEvent event) {

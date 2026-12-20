@@ -40,4 +40,5 @@
 - 2026-12-05：worlds spike 完成：runtime 创建/卸载/删除/同名重建通过；Dev 客户端进入 `pi:spike_test` 并持续正常操作，无断线；mixin 规则覆盖/传播/解绑通过。已知问题：首建约 9s 主线程阻塞、出生点错误、需异步准备；池默认改为 0。详见 worlds.md §17。
 - 2026-12-05：worlds 契约补充线程/性能与通知：服务端不使用 GPU；create/load 不得主线程阻塞；卸载/删除必须先 chat 提示（可配 title/音效）再迁移；新增 §18/§19。
 - 2026-12-05：worlds **规则层 v1 完成**：mixin per-world GameRules、默认原版透传、20 tick 全局传播、`/pi worlds list|info|rules|reload`、`PiWorldRuleChangeEvent`、`worlds.yml rules` 持久化；RCON 验证覆盖/传播/reset/reload。多世界生命周期暂停：runtime 构造触发 chunk/POI 死锁，待最小池/现成模组 spike；相关命令暂不注册。
-- 当前：骨架 + audit v1 + placeholders v1 + commands v1 + menus v1 + economy v1 + chat v1 + tools v1 + claims v1 + worlds 规则层 v1 完成；下一步客户端冒烟与 worlds 生命周期路线评估。
+- 2026-12-05：`/help` 接管完成：默认替换原版帮助，中文分类/分页/命令详情/点击补全；`help.override_vanilla=false` 时保留原版并使用 `/pihelp`；RCON 验证分页、详情、原版命令回退与 `/pihelp`。
+- 当前：骨架 + audit v1 + placeholders v1 + commands v1 + menus v1 + economy v1 + chat v1 + tools v1 + claims v1 + worlds 规则层 v1 完成；`/help` 接管；下一步客户端冒烟与 worlds 生命周期路线评估。
