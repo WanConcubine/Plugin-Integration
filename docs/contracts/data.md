@@ -215,7 +215,16 @@ CREATE TABLE pi_tools_kit_cooldowns (
     until       BIGINT NOT NULL,
     PRIMARY KEY (player_uuid, kit)
 );
+
+CREATE TABLE pi_tools_kit_auto_claims (
+    player_uuid TEXT NOT NULL,
+    kit         TEXT NOT NULL,
+    claimed_at  BIGINT NOT NULL,
+    PRIMARY KEY (player_uuid, kit)
+);
 ```
+
+- `pi_tools_kit_auto_claims`：`auto_give: true` 礼包的一次性领取记录，保证每个玩家只自动发放一次。
 
 - 排行榜：v1 基于经济余额查询；自定义计数（如击杀）后续版本再建表。
 

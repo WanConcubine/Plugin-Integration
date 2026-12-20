@@ -27,6 +27,7 @@ public record ToolsSettings(
 ) {
 
     private static final Pattern DURATION = Pattern.compile("(\\d+)([smhd])");
+    public static final ResourceLocation MENU_ITEM_ID = ResourceLocation.fromNamespaceAndPath("pi", "menu_item");
 
     public static ToolsSettings from(ModuleConfig config) {
         return new ToolsSettings(
@@ -59,6 +60,8 @@ public record ToolsSettings(
             String name = String.valueOf(entry.getKey()).toLowerCase();
             String permission = raw.get("permission") == null ? "" : String.valueOf(raw.get("permission"));
             int cooldown = seconds(raw.get("cooldown") == null ? null : raw.get("cooldown").toString(), 0);
+            boolean autoGive = raw.get("auto_give") != null
+                    && Boolean.parseBoolean(raw.get("auto_give").toString());
             List<KitItem> items = new ArrayList<>();
             if (raw.get("items") instanceof List<?> list) {
                 for (Object spec : list) {
@@ -68,7 +71,7 @@ public record ToolsSettings(
                     }
                 }
             }
-            kits.put(name, new KitDefinition(name, permission, cooldown, List.copyOf(items)));
+            kits.put(name, new KitDefinition(name, permission, cooldown, autoGive, List.copyOf(items)));
         }
         return Map.copyOf(kits);
     }
@@ -131,7 +134,8 @@ public record ToolsSettings(
         return (int) Math.min(86_400L * 365, amount * multiplier);
     }
 
-    public record KitDefinition(String name, String permission, int cooldownSeconds, List<KitItem> items) {
+    public record KitDefinition(String name, String permission, int cooldownSeconds,
+                                boolean autoGive, List<KitItem> items) {
     }
 
     public record KitItem(ResourceLocation id, int count) {

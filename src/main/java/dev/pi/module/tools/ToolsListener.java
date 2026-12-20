@@ -15,15 +15,16 @@ public final class ToolsListener {
 
     @SubscribeEvent
     public void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (!module.isEnabled() || !module.maintenance()) {
+        if (!module.isEnabled()) {
             return;
         }
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        if (module.canBypassMaintenance(player)) {
+        if (module.maintenance() && !module.canBypassMaintenance(player)) {
+            player.connection.disconnect(Component.literal(module.maintenanceKickMessage()));
             return;
         }
-        player.connection.disconnect(Component.literal(module.maintenanceKickMessage()));
+        module.onPlayerLogin(player);
     }
 }

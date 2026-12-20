@@ -61,6 +61,7 @@
 
 ```
 /menu <id>
+/menu item
 /balance  /pay <player> <amount>  /baltop  /shop
 /kit <name>
 /claim  /unclaim  /claim list  /claim trust <player>  /claim flag <flag> <value>

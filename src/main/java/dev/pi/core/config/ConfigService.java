@@ -286,6 +286,14 @@ public final class ConfigService {
         writeIfMissing("menus.yml", """
                 click_cooldown_ms: 250
                 default_size: 27
+                menu_item:
+                  enabled: true
+                  menu: main
+                  material: minecraft:compass
+                  name: "&a服务器菜单"
+                  lore:
+                    - "&7右键打开菜单"
+                  glow: true
                 """);
         writeIfMissing("tools.yml", """
                 # PI Suite tools
@@ -307,8 +315,10 @@ public final class ConfigService {
                   definitions:
                     starter:
                       permission: ""
+                      auto_give: true
                       cooldown: 24h
                       items:
+                        - "pi:menu_item 1"
                         - "minecraft:stone_sword 1"
                         - "minecraft:bread 16"
                 leaderboards:

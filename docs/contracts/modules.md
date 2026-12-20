@@ -143,7 +143,23 @@ debug: false
 ```yaml
 click_cooldown_ms: 250
 default_size: 27
+menu_item:
+  enabled: true
+  menu: main
+  material: minecraft:compass
+  name: "&a服务器菜单"
+  lore:
+    - "&7右键打开菜单"
+  glow: true
 ```
+
+菜单物品（打开菜单的媒介）：
+
+- 默认 `minecraft:compass`，通过物品 `custom_data.pi_menu_item=<菜单id>` 标记识别，不依赖显示名称；名称 / lore 支持占位符。
+- 玩家主手或副手右键空气或方块即打开目标菜单并取消原版交互（方块交互优先被菜单物品拦截）。
+- 允许丢弃（不做丢弃 / 移动拦截）；`menu_item.enabled=false` 时已有物品不再触发，`/menu item` 拒绝发放。
+- `/menu item` 仅在玩家背包（含盔甲槽、副手与光标物品）中没有菜单物品时发放 1 个，避免重复刷取。
+- 修改 `menu` 目标、材质、名称与 lore 只影响新发放 / 新领取的物品；旧物品仍按自身标记里的菜单 id 打开。
 
 菜单文件 `menus/<id>.yml`：
 
@@ -188,14 +204,16 @@ conditions:
 - `/pi menu open <id> [player]`
 - `/pi menu reload`
 - 别名 `/menu <id>`
+- 玩家：`/menu item`（背包中没有菜单物品时发放 1 个）
 
 **事件**
 
-- `PiMenuOpenEvent`（可取消）。
+- `PiMenuOpenEvent`（可取消；菜单物品触发时 `source=item`）。
 
-**实现状态（2026-12-05）**
+**实现状态（2026-12-20）**
 
 - 已实现：`menus.yml` 全局配置、`menus/<id>.yml` 菜单文件、默认 `main.yml` 生成；物品/标题/lore 占位符；动作 `command` / `console` / `message` / `open_menu` / `close` / `sound`；条件 `permission` / `placeholder`；点击冷却；`PiMenuOpenEvent`；`/pi menu reload`。
+- 2026-12-20 新增菜单物品媒介：`menu_item` 配置（默认指南针、右键空气/方块打开 `main`）、`custom_data.pi_menu_item` 标记识别、`/menu item` 防重复获取；`/pi reload` 热重载配置。已由服务端验证配置解析与命令，客户端右键打开待玩家实测。
 - 已实测：菜单加载/reload、默认文件生成、控制台玩家校验；GUI 点击与动作因无客户端未实测。
 - 权限现状：菜单 permission 与条件 permission 在无 LuckPerms 时按 OP 处理。
 - v1 未实现：物品 `give` 动作、菜单内翻页/动态列表、GUI 级物品移动（当前锁定）。
@@ -458,8 +476,10 @@ kits:
   definitions:
     starter:
       permission: ""      # 留空 = 所有玩家；填节点需权限提供者（LuckPerms）生效
-      cooldown: 24h
+      auto_give: true     # 首次进服自动发放一次（一次性）
+      cooldown: 24h       # auto_give=true 时忽略
       items:
+        - "pi:menu_item 1"      # menus 菜单物品（当前配置的媒介）
         - "minecraft:stone_sword 1"
         - "minecraft:bread 16"
 leaderboards:
@@ -469,7 +489,7 @@ leaderboards:
 
 **命令**
 
-- 玩家：`/kit <name>`（按 `kits.definitions.<name>.permission` 与冷却）
+- 玩家：`/kit <name>`（按 `kits.definitions.<name>.permission` 与冷却；`auto_give=true` 的礼包为一次性，已领取后拒绝）
 - 管理：`/pi tools motd`、`/pi tools motd set "<line1>" ["<line2>"]`
 - 管理：`/pi tools maintenance <on|off>`
 - 管理：`/pi tools invsee <player>`、`/pi tools enderchest <player>`
@@ -478,7 +498,8 @@ leaderboards:
 
 **数据**
 
-- `pi_tools_kit_cooldowns`（礼包冷却持久化）；其余配置为主。
+- `pi_tools_kit_cooldowns`（礼包冷却持久化）、`pi_tools_kit_auto_claims`（一次性自动礼包领取记录）。
+- 礼包物品支持特殊 id `pi:menu_item`：发放时由 menus 模块按当前 `menu_item` 配置生成菜单物品；menus 不可用或菜单物品禁用时跳过该项。
 
 **依赖 / 待机**
 
@@ -490,6 +511,7 @@ leaderboards:
 - MOTD 通过运行时 `MinecraftServer.setMotd` + `invalidateStatus` 生效，不写 `server.properties`。
 - 背包/末影箱 GUI 默认只读；`editable=true` 时允许直接修改目标在线玩家的对应容器（v1 仅在线目标）。
 - 已由服务端 / RCON / Server List Ping 验证：MOTD 默认/热更新/重启后保持、维护开关与重启保持、`kit list`、经济 top、`tools.yml` 写回、`pi_tools_kit_cooldowns` 建表。
+- 2026-12-20 新增礼包 `auto_give`（首次进服自动发放一次并落 `pi_tools_kit_auto_claims`，之后 `/kit` 拒绝）与 `pi:menu_item` 特殊物品（默认新手礼包 `starter` 含 1 个菜单指南针）；实现与编译通过，待服务端/客户端实测。
 - 待客户端冒烟：维护模式登录踢出、invsee/enderchest GUI（只读与 editable）、`/kit` 领取与冷却、背包满掉落。
 - `/pi tools top claim` 已接入 claims 排行榜（top + 名称解析）。
 

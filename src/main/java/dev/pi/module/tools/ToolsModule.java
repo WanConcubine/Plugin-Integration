@@ -3,6 +3,7 @@ package dev.pi.module.tools;
 import dev.pi.api.economy.EconomyService;
 import dev.pi.api.module.ModuleContext;
 import dev.pi.api.module.PiModule;
+import dev.pi.module.menus.MenusModule;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -26,6 +27,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class ToolsModule implements PiModule {
 
+    private final MenusModule menus;
+
     private volatile ModuleContext ctx;
     private volatile ToolsSettings settings;
     private volatile ToolsStore store;
@@ -36,6 +39,11 @@ public final class ToolsModule implements PiModule {
     private volatile String motdLine2;
 
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
+    private final Set<String> autoClaimed = ConcurrentHashMap.newKeySet();
+
+    public ToolsModule(MenusModule menus) {
+        this.menus = menus;
+    }
 
     @Override
     public String id() {
@@ -65,6 +73,8 @@ public final class ToolsModule implements PiModule {
         }
         cooldowns.clear();
         cooldowns.putAll(store.loadCooldowns());
+        autoClaimed.clear();
+        autoClaimed.addAll(store.loadAutoClaims());
         maintenance = settings.maintenanceEnabled();
         motdLine1 = settings.motdLine1();
         motdLine2 = settings.motdLine2();
@@ -97,6 +107,7 @@ public final class ToolsModule implements PiModule {
             listener = null;
         }
         cooldowns.clear();
+        autoClaimed.clear();
     }
 
     public void setMaintenance(boolean value) {
@@ -132,11 +143,25 @@ public final class ToolsModule implements PiModule {
             message(player, "礼包功能已禁用");
             return false;
         }
-        if (kit.permission() != null && !kit.permission().isBlank()
-                && !player.hasPermissions(2)
-                && (ctx == null || !ctx.permissions().has(player.getUUID(), kit.permission()))) {
+        if (!hasKitPermission(player, kit)) {
             message(player, "你没有权限领取该礼包");
             return false;
+        }
+        if (kit.autoGive()) {
+            String key = ToolsStore.key(player.getUUID().toString(), kit.name());
+            if (autoClaimed.contains(key)) {
+                message(player, "该礼包仅自动发放一次，你已领取过");
+                return false;
+            }
+            int given = giveItems(player, kit);
+            if (given <= 0) {
+                message(player, "礼包配置无效或物品无法发放");
+                return false;
+            }
+            autoClaimed.add(key);
+            store.markAutoClaimed(player.getUUID(), kit.name());
+            message(player, "已领取礼包 " + kit.name() + "（" + given + " 件）");
+            return true;
         }
         long remaining = cooldownRemaining(player.getUUID(), kit);
         if (remaining > 0) {
@@ -158,6 +183,34 @@ public final class ToolsModule implements PiModule {
         return true;
     }
 
+    public void onPlayerLogin(ServerPlayer player) {
+        if (!enabled || !settings.kitsEnabled()) {
+            return;
+        }
+        for (ToolsSettings.KitDefinition kit : settings.kits().values()) {
+            if (!kit.autoGive() || !hasKitPermission(player, kit)) {
+                continue;
+            }
+            String key = ToolsStore.key(player.getUUID().toString(), kit.name());
+            if (autoClaimed.contains(key)) {
+                continue;
+            }
+            int given = giveItems(player, kit);
+            if (given <= 0) {
+                continue;
+            }
+            autoClaimed.add(key);
+            store.markAutoClaimed(player.getUUID(), kit.name());
+            message(player, "已自动发放新手礼包 " + kit.name() + "（" + given + " 件）");
+        }
+    }
+
+    private boolean hasKitPermission(ServerPlayer player, ToolsSettings.KitDefinition kit) {
+        return kit.permission() == null || kit.permission().isBlank()
+                || player.hasPermissions(2)
+                || (ctx != null && ctx.permissions().has(player.getUUID(), kit.permission()));
+    }
+
     public boolean adminGive(ServerPlayer player, ToolsSettings.KitDefinition kit) {
         int given = giveItems(player, kit);
         if (given <= 0) {
@@ -170,11 +223,10 @@ public final class ToolsModule implements PiModule {
     private int giveItems(ServerPlayer player, ToolsSettings.KitDefinition kit) {
         int given = 0;
         for (ToolsSettings.KitItem spec : kit.items()) {
-            Optional<Item> item = BuiltInRegistries.ITEM.getOptional(spec.id());
-            if (item.isEmpty()) {
+            ItemStack stack = createKitItem(player, spec);
+            if (stack == null) {
                 continue;
             }
-            ItemStack stack = new ItemStack(item.get(), spec.count());
             if (!player.getInventory().add(stack)) {
                 player.drop(stack, false);
             }
@@ -182,6 +234,21 @@ public final class ToolsModule implements PiModule {
         }
         player.getInventory().setChanged();
         return given;
+    }
+
+    private ItemStack createKitItem(ServerPlayer player, ToolsSettings.KitItem spec) {
+        if (ToolsSettings.MENU_ITEM_ID.equals(spec.id())) {
+            ItemStack stack = menus == null ? null : menus.createTriggerStack(player);
+            if (stack == null) {
+                return null;
+            }
+            if (spec.count() > 1) {
+                stack.setCount(spec.count());
+            }
+            return stack;
+        }
+        Optional<Item> item = BuiltInRegistries.ITEM.getOptional(spec.id());
+        return item.map(value -> new ItemStack(value, spec.count())).orElse(null);
     }
 
     public long cooldownRemaining(UUID player, ToolsSettings.KitDefinition kit) {

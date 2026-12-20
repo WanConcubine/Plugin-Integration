@@ -16,6 +16,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
@@ -31,8 +32,12 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class MenusModule implements PiModule {
 
+    private static final String MENU_ITEM_TAG = "pi_menu_item";
+
     private volatile ModuleContext ctx;
     private volatile Map<String, MenuDefinition> menus = Map.of();
+    private volatile MenuTriggerSettings trigger = MenuTriggerSettings.defaults();
+    private volatile MenusListener listener;
     private volatile boolean enabled;
     private volatile int clickCooldownMs = 250;
     private volatile int defaultSize = 27;
@@ -58,8 +63,11 @@ public final class MenusModule implements PiModule {
         this.ctx = ctx;
         readSettings();
         this.menus = MenuLoader.load(menuDirectory(), defaultSize);
+        this.listener = new MenusListener(this);
+        ctx.events().register(this, listener);
         this.enabled = true;
-        ctx.logger().info("menus enabled: {} menu(s), click_cooldown={}ms", menus.size(), clickCooldownMs);
+        ctx.logger().info("menus enabled: {} menu(s), click_cooldown={}ms, menu_item={}",
+                menus.size(), clickCooldownMs, trigger.enabled());
     }
 
     @Override
@@ -71,6 +79,10 @@ public final class MenusModule implements PiModule {
     @Override
     public void onDisable(ModuleContext ctx) {
         enabled = false;
+        if (listener != null) {
+            ctx.events().unregisterAll(this);
+            listener = null;
+        }
         lastClicks.clear();
     }
 
@@ -89,6 +101,18 @@ public final class MenusModule implements PiModule {
         }
         clickCooldownMs = Math.max(0, ctx.config().getInt("click_cooldown_ms", 250));
         defaultSize = clampSize(ctx.config().getInt("default_size", 27));
+        if (ctx.config().raw().get("menu_item") instanceof Map<?, ?>) {
+            String menuId = ctx.config().getString("menu_item.menu", "main").trim().toLowerCase(Locale.ROOT);
+            trigger = new MenuTriggerSettings(
+                    ctx.config().getBoolean("menu_item.enabled", true),
+                    menuId.isEmpty() ? "main" : menuId,
+                    ctx.config().getString("menu_item.material", "minecraft:compass").trim(),
+                    ctx.config().getString("menu_item.name", "&a服务器菜单"),
+                    ctx.config().getStringList("menu_item.lore"),
+                    ctx.config().getBoolean("menu_item.glow", true));
+        } else {
+            trigger = MenuTriggerSettings.defaults();
+        }
     }
 
     private Path menuDirectory() {
@@ -297,6 +321,81 @@ public final class MenusModule implements PiModule {
         if (sound != null) {
             player.playNotifySound(sound, SoundSource.MASTER, volume, pitch);
         }
+    }
+
+    public boolean triggerEnabled() {
+        return enabled && trigger.enabled();
+    }
+
+    public String menuItemTarget(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) {
+            return null;
+        }
+        String target = data.copyTag().getString(MENU_ITEM_TAG);
+        return target == null || target.isBlank() ? null : target;
+    }
+
+    public ItemStack createTriggerStack(ServerPlayer player) {
+        if (!triggerEnabled()) {
+            return null;
+        }
+        ResourceLocation location = ResourceLocation.tryParse(trigger.material());
+        Item material = location == null
+                ? Items.COMPASS
+                : BuiltInRegistries.ITEM.getOptional(location).orElse(Items.COMPASS);
+        ItemStack stack = new ItemStack(material);
+        String resolvedName = resolve(player, trigger.name());
+        if (!resolvedName.isBlank()) {
+            stack.set(DataComponents.CUSTOM_NAME, Component.literal(resolvedName.replace('&', '§')));
+        }
+        if (!trigger.lore().isEmpty()) {
+            stack.set(DataComponents.LORE, new ItemLore(trigger.lore().stream()
+                    .<Component>map(line -> Component.literal(resolve(player, line).replace('&', '§')))
+                    .toList()));
+        }
+        if (trigger.glow()) {
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        }
+        CustomData.update(DataComponents.CUSTOM_DATA, stack,
+                tag -> tag.putString(MENU_ITEM_TAG, trigger.menuId()));
+        return stack;
+    }
+
+    public boolean hasMenuItem(ServerPlayer player) {
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (menuItemTarget(inventory.getItem(slot)) != null) {
+                return true;
+            }
+        }
+        return menuItemTarget(player.containerMenu.getCarried()) != null;
+    }
+
+    public boolean giveMenuItem(ServerPlayer player) {
+        if (!enabled) {
+            player.displayClientMessage(Component.literal("menus 模块当前不可用"), false);
+            return false;
+        }
+        if (!trigger.enabled()) {
+            player.displayClientMessage(Component.literal("菜单物品未启用"), false);
+            return false;
+        }
+        if (hasMenuItem(player)) {
+            player.displayClientMessage(Component.literal("背包中已有菜单物品，无需重复获取"), false);
+            return false;
+        }
+        ItemStack stack = createTriggerStack(player);
+        if (stack == null || !player.getInventory().add(stack)) {
+            player.displayClientMessage(Component.literal("背包已满，无法获取菜单物品"), false);
+            return false;
+        }
+        player.getInventory().setChanged();
+        player.displayClientMessage(Component.literal("已获得菜单物品"), false);
+        return true;
     }
 
     public boolean isEnabled() {

@@ -37,6 +37,8 @@ public final class MenusCommands {
 
     public static LiteralArgumentBuilder<CommandSourceStack> aliasRoot(MenusModule module) {
         return Commands.literal("menu")
+                .then(Commands.literal("item")
+                        .executes(ctx -> giveItem(module, ctx.getSource())))
                 .then(Commands.argument("id", StringArgumentType.word())
                         .suggests((ctx, builder) -> {
                             module.menuIds().forEach(builder::suggest);
@@ -44,6 +46,15 @@ public final class MenusCommands {
                         })
                         .executes(ctx -> open(module, ctx.getSource(),
                                 StringArgumentType.getString(ctx, "id"), null)));
+    }
+
+    private static int giveItem(MenusModule module, CommandSourceStack source) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("该命令需要玩家执行"));
+            return 0;
+        }
+        return module.giveMenuItem(player) ? 1 : 0;
     }
 
     private static int open(MenusModule module, CommandSourceStack source, String id, String targetName) {

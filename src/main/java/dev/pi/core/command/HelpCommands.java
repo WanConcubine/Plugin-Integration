@@ -73,6 +73,7 @@ public final class HelpCommands {
             entry("workbench", "workbench", "打开工作台", "实用", false),
             entry("kit", "kit <名称>", "领取礼包", "实用", false),
             entry("menu", "menu <菜单id>", "打开服务器菜单", "实用", false),
+            entry("menu item", "menu item", "获取菜单物品（背包中没有时）", "实用", false),
 
             entry("fly", "fly [玩家]", "切换飞行", "管理", true),
             entry("god", "god [玩家]", "切换无敌", "管理", true),

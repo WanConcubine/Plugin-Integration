@@ -22,15 +22,16 @@ public final class PiModules {
 
     public static List<PiModule> all(EconomyServiceRegistry economyRegistry,
                                      ClaimProviderRegistry claimRegistry) {
+        MenusModule menus = new MenusModule();
         return List.of(
                 new AuditModule(),
                 new PlaceholdersModule(),
                 new CommandsModule(),
-                new MenusModule(),
+                menus,
                 new ChatModule(),
                 new EconomyModule(economyRegistry),
                 new ClaimsModule(claimRegistry),
-                new ToolsModule(),
+                new ToolsModule(menus),
                 new WorldsModule(),
                 new StubModule("auth")
         );
