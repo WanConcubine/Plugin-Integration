@@ -512,6 +512,7 @@ leaderboards:
 - 背包/末影箱 GUI 默认只读；`editable=true` 时允许直接修改目标在线玩家的对应容器（v1 仅在线目标）。
 - 已由服务端 / RCON / Server List Ping 验证：MOTD 默认/热更新/重启后保持、维护开关与重启保持、`kit list`、经济 top、`tools.yml` 写回、`pi_tools_kit_cooldowns` 建表。
 - 2026-12-20 新增礼包 `auto_give`（首次进服自动发放一次并落 `pi_tools_kit_auto_claims`，之后 `/kit` 拒绝）与 `pi:menu_item` 特殊物品（默认新手礼包 `starter` 含 1 个菜单指南针）；实现与编译通过，待服务端/客户端实测。
+- 礼包一次性领取记录与冷却写入改为异步落盘（内存先记、后台提交，失败重试 3 次并记 ERROR；登录/命令主线程不再等待 SQLite）；启动加载与表初始化仍在启用阶段同步完成。
 - 待客户端冒烟：维护模式登录踢出、invsee/enderchest GUI（只读与 editable）、`/kit` 领取与冷却、背包满掉落。
 - `/pi tools top claim` 已接入 claims 排行榜（top + 名称解析）。
 

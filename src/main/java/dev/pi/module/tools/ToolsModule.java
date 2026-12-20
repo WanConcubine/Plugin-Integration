@@ -23,7 +23,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 public final class ToolsModule implements PiModule {
 
@@ -66,11 +69,11 @@ public final class ToolsModule implements PiModule {
         this.store = new ToolsStore(ctx.storage().namespace("tools"));
         try {
             store.init().join();
-            store.deleteExpired(System.currentTimeMillis());
         } catch (RuntimeException ex) {
             ctx.logger().error("tools storage init failed", ex);
             throw ex;
         }
+        persistWrite("kit cooldown cleanup", () -> store.deleteExpired(System.currentTimeMillis()));
         cooldowns.clear();
         cooldowns.putAll(store.loadCooldowns());
         autoClaimed.clear();
@@ -158,8 +161,7 @@ public final class ToolsModule implements PiModule {
                 message(player, "礼包配置无效或物品无法发放");
                 return false;
             }
-            autoClaimed.add(key);
-            store.markAutoClaimed(player.getUUID(), kit.name());
+            persistAutoClaimed(player.getUUID(), kit.name());
             message(player, "已领取礼包 " + kit.name() + "（" + given + " 件）");
             return true;
         }
@@ -177,7 +179,7 @@ public final class ToolsModule implements PiModule {
                 : System.currentTimeMillis() + kit.cooldownSeconds() * 1000L;
         if (until > 0) {
             cooldowns.put(ToolsStore.key(player.getUUID().toString(), kit.name()), until);
-            store.setCooldown(player.getUUID(), kit.name(), until);
+            persistCooldown(player.getUUID(), kit.name(), until);
         }
         message(player, "已领取礼包 " + kit.name() + "（" + given + " 件）");
         return true;
@@ -199,9 +201,55 @@ public final class ToolsModule implements PiModule {
             if (given <= 0) {
                 continue;
             }
-            autoClaimed.add(key);
-            store.markAutoClaimed(player.getUUID(), kit.name());
+            persistAutoClaimed(player.getUUID(), kit.name());
             message(player, "已自动发放新手礼包 " + kit.name() + "（" + given + " 件）");
+        }
+    }
+
+    private void persistAutoClaimed(UUID player, String kit) {
+        autoClaimed.add(ToolsStore.key(player.toString(), kit));
+        ToolsStore target = store;
+        persistWrite("auto claim " + kit, () -> target.markAutoClaimed(player, kit));
+    }
+
+    private void persistCooldown(UUID player, String kit, long until) {
+        ToolsStore target = store;
+        persistWrite("kit cooldown " + kit, () -> target.setCooldown(player, kit, until));
+    }
+
+    // Writes are queued on the single-threaded storage executor; shutdown drains the queue before closing.
+    private void persistWrite(String description, Supplier<CompletableFuture<Void>> write) {
+        persistWrite(description, write, 1);
+    }
+
+    private void persistWrite(String description, Supplier<CompletableFuture<Void>> write, int attempt) {
+        CompletableFuture<Void> future;
+        try {
+            future = write.get();
+        } catch (RuntimeException ex) {
+            retryPersist(description, write, attempt, ex);
+            return;
+        }
+        if (future == null) {
+            return;
+        }
+        future.whenComplete((ignored, ex) -> {
+            if (ex != null) {
+                retryPersist(description, write, attempt, ex);
+            }
+        });
+    }
+
+    private void retryPersist(String description, Supplier<CompletableFuture<Void>> write,
+                              int attempt, Throwable error) {
+        if (attempt < 3) {
+            CompletableFuture.delayedExecutor(200L * attempt, TimeUnit.MILLISECONDS)
+                    .execute(() -> persistWrite(description, write, attempt + 1));
+            return;
+        }
+        ModuleContext current = ctx;
+        if (current != null) {
+            current.logger().error("failed to persist {} after {} attempts", description, attempt, error);
         }
     }
 

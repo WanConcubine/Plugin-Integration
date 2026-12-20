@@ -62,11 +62,11 @@ public final class ToolsStore {
         return result;
     }
 
-    public void setCooldown(UUID player, String kit, long until) {
-        namespace.execute(
+    public CompletableFuture<Void> setCooldown(UUID player, String kit, long until) {
+        return namespace.execute(
                 "INSERT INTO " + cooldowns + "(player_uuid, kit, until) VALUES(?,?,?)"
                         + " ON CONFLICT(player_uuid, kit) DO UPDATE SET until=excluded.until",
-                player.toString(), kit, until).join();
+                player.toString(), kit, until).thenApply(ignored -> null);
     }
 
     public Set<String> loadAutoClaims() {
@@ -79,15 +79,16 @@ public final class ToolsStore {
         return result;
     }
 
-    public void markAutoClaimed(UUID player, String kit) {
-        namespace.execute(
+    public CompletableFuture<Void> markAutoClaimed(UUID player, String kit) {
+        return namespace.execute(
                 "INSERT INTO " + autoClaims + "(player_uuid, kit, claimed_at) VALUES(?,?,?)"
                         + " ON CONFLICT(player_uuid, kit) DO NOTHING",
-                player.toString(), kit, System.currentTimeMillis()).join();
+                player.toString(), kit, System.currentTimeMillis()).thenApply(ignored -> null);
     }
 
-    public void deleteExpired(long now) {
-        namespace.execute("DELETE FROM " + cooldowns + " WHERE until < ?", now).join();
+    public CompletableFuture<Void> deleteExpired(long now) {
+        return namespace.execute("DELETE FROM " + cooldowns + " WHERE until < ?", now)
+                .thenApply(ignored -> null);
     }
 
     public static String key(String player, String kit) {
