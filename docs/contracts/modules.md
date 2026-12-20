@@ -285,6 +285,7 @@ quit_message: "&e%player% 离开了服务器"
 - 已实现：公共聊天格式（`%prefix%` / `%suffix%` / `%nickname%` / `%message%` + placeholders）、`PiChatFormatEvent`、昵称 `/nick`（持久化，支持清除）、禁言 `/pi chat mute|unmute`（持久化、默认时长、永久、过期清理）、`/reply` + 原版 `/msg` 回复追踪、进服/退服消息、TAB 存在时 `format=off`。
 - 禁言同时作用于公共聊天、`/me` 与 `/msg` / `/tell` / `/w`（通过 `CommandEvent` 拦截）；`/msg` 本身保持原版，不重复注册。
 - 前缀/后缀通过 `PermissionService` 读取，当前 vanilla 提供者返回空；接 LuckPerms 后自动生效。
+- 2026-12-20：昵称 / 禁言写回改为 `AsyncWrites` 异步落盘（内存先记、失败重试 3 次并记 ERROR）；登出清理回状态。
 - 已由服务端 / RCON 验证：`/pi chat mute|unmute`、默认时长、永久、过期清理、重启后禁言保留、模块热启停、原版 `/msg` 未被覆盖、`chat.yml` 生成。
 - 待客户端冒烟：聊天格式与颜色、昵称显示、欢迎/退服消息、禁言玩家被拦截、`/reply` 互通、`%pi:economy_balance%` 等占位符注入。
 
@@ -369,6 +370,7 @@ items:
 - 外部经济：LC / Impactor 适配器**尚未实现**；`auto` 下检测到外部经济时 economy 进入 `STANDBY`（避免双记账），显式 `provider: virtual` 仍使用内置实现。
 - 已由服务端 / RCON 验证：give / take / set / pay、余额不足、自转账拒绝、baltop、流水、审计镜像、模块热启停与数据持久化。
 - v1 每次变更在服务器线程同步等待 SQLite 事务（单事务 + 乐观锁重试 ≤3 次）；后续可改为内存缓存 + 异步写回以降低 TPS 抖动。
+- 2026-12-20：`ensureAccount` / `updateName` 改异步落盘；交易与余额/排行查询仍同步等待事务结果（正确性边界）。
 - 待客户端冒烟：商店 GUI 买卖与背包满退款、玩家上线初始余额、`%pi:economy_balance%` 占位符（需在线玩家）。
 
 **验收**
@@ -434,6 +436,7 @@ flags:
 - 已强制执行 flags：`build`、`break`、`interact`、`pvp`、`explosion`。`mob_griefing`、`entry`、`item_pickup` v1 可配置并持久化，但尚未接入事件拦截。
 - 爆炸保护按“移除受保护方块”实现；owner 自己的 TNT 也受 `explosion: deny` 限制（v1 未区分来源）。
 - 圈地费用在创建时扣除，取消领地不退款；`claim_cost: 0` 时不需要 economy。
+- 2026-12-20：领地写入（创建显式 id、删除、信任、flag）改为 `AsyncWrites` 异步落盘，内存为运行时权威；排行榜 `top` 改为内存计数，不再同步查库。
 - 已由服务端 / RCON 验证：模块 ACTIVE、`claims.yml` 生成、占位符 10 键、`/pi claims list|flag|unclaim`、`/pi tools top claim`、数据加载与删除。
 - 待客户端冒烟：玩家 `/claim`/`/unclaim`/trust/flag、非信任玩家破坏/放置/交互/PvP/爆炸拦截、费用扣除。
 
@@ -514,8 +517,7 @@ leaderboards:
 - 背包/末影箱 GUI 默认只读；`editable=true` 时允许直接修改目标在线玩家的对应容器（v1 仅在线目标）。
 - 已由服务端 / RCON / Server List Ping 验证：MOTD 默认/热更新/重启后保持、维护开关与重启保持、`kit list`、经济 top、`tools.yml` 写回、`pi_tools_kit_cooldowns` 建表。
 - 2026-12-20 新增礼包 `auto_give`（首次进服自动发放一次并落 `pi_tools_kit_auto_claims`，之后 `/kit` 拒绝）与 `pi:menu_item` 特殊物品（默认新手礼包 `starter` 含 1 个菜单指南针）；实现与编译通过，待服务端/客户端实测。
-- 礼包一次性领取记录与冷却写入改为异步落盘（内存先记、后台提交，失败重试 3 次并记 ERROR；登录/命令主线程不再等待 SQLite）；启动加载与表初始化仍在启用阶段同步完成。
-- 待客户端冒烟：维护模式登录踢出、invsee/enderchest GUI（只读与 editable）、`/kit` 领取与冷却、背包满掉落。
+- 礼包一次性领取记录与冷却写入改为异步落盘（内存先记、后台提交，失败重试 3 次并记 ERROR；登录/命令主线程不再等待 SQLite）；启动加载与表初始化仍在启用阶段同步完成。- 待客户端冒烟：维护模式登录踢出、invsee/enderchest GUI（只读与 editable）、`/kit` 领取与冷却、背包满掉落。
 - `/pi tools top claim` 已接入 claims 排行榜（top + 名称解析）。
 
 **验收**

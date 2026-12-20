@@ -230,9 +230,9 @@ CREATE TABLE pi_tools_kit_auto_claims (
 
 ## 10. 迁移
 
-- 每个模块维护 `migrations` 列表：`(fromVersion, toVersion, sql...)`。
-- 启动时（`onRegister`）检查版本；如需迁移，在主线程快速执行（迁移语句应短小），或通过 `/pi migrate <module>` 显式执行。
-- 迁移只允许前进；不支持自动降级。
+- 每个模块通过 `SchemaMigrations.apply(namespace, module, migrations)` 维护 `(version, sql...)` 列表；统一创建 `pi_schema_version` 并在事务内前进版本。
+- 当前版本：audit/chat/claims/economy/commands = 1，tools = 2（v2 为 `pi_tools_kit_auto_claims`）。
+- 启动时（`onEnable`）检查版本并应用待执行迁移；迁移只允许前进，失败回滚本次迁移并中止模块启用。
 - 大表变更（加索引、重建表）必须在维护模式下执行，并在日志中提示。
 
 ## 11. 并发与事务
@@ -240,7 +240,7 @@ CREATE TABLE pi_tools_kit_auto_claims (
 - SQLite：启用 WAL；单写多读；写操作串行化。
 - MySQL：连接池；事务隔离级别 READ_COMMITTED。
 - 模块不得在事务中执行网络请求或长时间计算。
-- 主线程不得等待数据库；所有访问通过异步 `CompletableFuture`，回调切回主线程。
+- 主线程不得等待数据库；读写通过异步 `CompletableFuture`，非事务写回使用 `AsyncWrites`；v1 例外：经济交易/余额查询与模块启动加载仍同步等待结果。
 
 ## 12. 备份与安全
 

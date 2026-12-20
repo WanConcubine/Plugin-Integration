@@ -32,6 +32,21 @@ dependencies {
     compileOnly files("${rootDir}/gradle/local-repo/org/xerial/sqlite-jdbc/3.54.1.0/sqlite-jdbc-3.54.1.0.jar")
     shade files("${rootDir}/gradle/local-repo/org/yaml/snakeyaml/2.3/snakeyaml-2.3.jar")
     shade files("${rootDir}/gradle/local-repo/org/xerial/sqlite-jdbc/3.54.1.0/sqlite-jdbc-3.54.1.0.jar")
+
+    // JUnit 5 本地 jar，保持离线可测。
+    testImplementation files(
+            "${rootDir}/gradle/local-repo/junit/junit-jupiter-api-5.10.2.jar",
+            "${rootDir}/gradle/local-repo/junit/junit-jupiter-engine-5.10.2.jar",
+            "${rootDir}/gradle/local-repo/junit/junit-platform-commons-1.10.2.jar",
+            "${rootDir}/gradle/local-repo/junit/junit-platform-engine-1.10.2.jar",
+            "${rootDir}/gradle/local-repo/junit/junit-platform-launcher-1.10.2.jar",
+            "${rootDir}/gradle/local-repo/junit/opentest4j-1.3.0.jar",
+            "${rootDir}/gradle/local-repo/junit/apiguardian-api-1.1.2.jar"
+    )
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
 }
 
 def shadedLibs = layout.buildDirectory.dir('shaded-libs')

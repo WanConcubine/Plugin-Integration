@@ -3,7 +3,7 @@ package dev.pi.module.tools;
 import dev.pi.api.economy.EconomyService;
 import dev.pi.api.module.ModuleContext;
 import dev.pi.api.module.PiModule;
-import dev.pi.module.menus.MenusModule;
+import dev.pi.api.storage.AsyncWrites;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -25,12 +25,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 public final class ToolsModule implements PiModule {
-
-    private final MenusModule menus;
 
     private volatile ModuleContext ctx;
     private volatile ToolsSettings settings;
@@ -43,10 +40,6 @@ public final class ToolsModule implements PiModule {
 
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
     private final Set<String> autoClaimed = ConcurrentHashMap.newKeySet();
-
-    public ToolsModule(MenusModule menus) {
-        this.menus = menus;
-    }
 
     @Override
     public String id() {
@@ -225,38 +218,8 @@ public final class ToolsModule implements PiModule {
 
     // Writes are queued on the single-threaded storage executor; shutdown drains the queue before closing.
     private void persistWrite(String description, Supplier<CompletableFuture<Void>> write) {
-        persistWrite(description, write, 1);
-    }
-
-    private void persistWrite(String description, Supplier<CompletableFuture<Void>> write, int attempt) {
-        CompletableFuture<Void> future;
-        try {
-            future = write.get();
-        } catch (RuntimeException ex) {
-            retryPersist(description, write, attempt, ex);
-            return;
-        }
-        if (future == null) {
-            return;
-        }
-        future.whenComplete((ignored, ex) -> {
-            if (ex != null) {
-                retryPersist(description, write, attempt, ex);
-            }
-        });
-    }
-
-    private void retryPersist(String description, Supplier<CompletableFuture<Void>> write,
-                              int attempt, Throwable error) {
-        if (attempt < 3) {
-            CompletableFuture.delayedExecutor(200L * attempt, TimeUnit.MILLISECONDS)
-                    .execute(() -> persistWrite(description, write, attempt + 1));
-            return;
-        }
         ModuleContext current = ctx;
-        if (current != null) {
-            current.logger().error("failed to persist {} after {} attempts", description, attempt, error);
-        }
+        AsyncWrites.submit(current == null ? null : current.logger(), description, write);
     }
 
     private boolean hasKitPermission(ServerPlayer player, ToolsSettings.KitDefinition kit) {
@@ -292,8 +255,11 @@ public final class ToolsModule implements PiModule {
 
     private ItemStack createKitItem(ServerPlayer player, ToolsSettings.KitItem spec) {
         if (ToolsSettings.MENU_ITEM_ID.equals(spec.id())) {
-            ItemStack stack = menus == null ? null : menus.createTriggerStack(player);
-            if (stack == null) {
+            ModuleContext current = ctx;
+            ItemStack stack = current == null
+                    ? ItemStack.EMPTY
+                    : current.menuItems().createMenuStack(player);
+            if (stack.isEmpty()) {
                 return null;
             }
             if (spec.count() > 1) {

@@ -2,8 +2,7 @@ package dev.pi.module.claims;
 
 import dev.pi.api.ErrorCode;
 import dev.pi.api.PiException;
-import dev.pi.api.PiResult;
-import dev.pi.api.claim.ClaimProvider;
+import dev.pi.api.storage.SchemaMigrations;
 import dev.pi.api.storage.Storage;
 
 import java.util.ArrayList;
@@ -32,7 +31,9 @@ public final class ClaimsStore {
     }
 
     public CompletableFuture<Void> init() {
-        return namespace.execute("""
+        return SchemaMigrations.apply(namespace, "claims", List.of(
+                new SchemaMigrations.Migration(1,
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             id          INTEGER PRIMARY KEY AUTOINCREMENT,
                             owner_uuid  TEXT    NOT NULL,
@@ -43,11 +44,10 @@ public final class ClaimsStore {
                             created_at  BIGINT  NOT NULL,
                             UNIQUE (world, chunk_x, chunk_z)
                         )
-                        """.formatted(claims))
-                .thenCompose(ignored -> namespace.execute(
+                        """.formatted(claims),
                         "CREATE INDEX IF NOT EXISTS " + namespace.table("owner_idx")
-                                + " ON " + claims + "(owner_uuid)"))
-                .thenCompose(ignored -> namespace.execute("""
+                                + " ON " + claims + "(owner_uuid)",
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             claim_id    INTEGER NOT NULL,
                             player_uuid TEXT    NOT NULL,
@@ -55,18 +55,7 @@ public final class ClaimsStore {
                             PRIMARY KEY (claim_id, player_uuid),
                             FOREIGN KEY (claim_id) REFERENCES %s(id) ON DELETE CASCADE
                         )
-                        """.formatted(trust, claims)))
-                .thenCompose(ignored -> namespace.execute("""
-                        CREATE TABLE IF NOT EXISTS pi_schema_version (
-                            module TEXT PRIMARY KEY,
-                            version INTEGER NOT NULL,
-                            applied_at INTEGER NOT NULL
-                        )
-                        """))
-                .thenCompose(ignored -> namespace.execute(
-                        "INSERT OR IGNORE INTO pi_schema_version(module, version, applied_at) VALUES('claims', 1, ?)",
-                        System.currentTimeMillis()))
-                .thenApply(ignored -> null);
+                        """.formatted(trust, claims))));
     }
 
     public List<ClaimRow> loadClaims() {
@@ -103,57 +92,41 @@ public final class ClaimsStore {
         return result;
     }
 
-    public long insertClaim(UUID owner, String world, int chunkX, int chunkZ,
-                            Map<String, String> flags) {
-        return namespace.insert(
-                "INSERT INTO " + claims + "(owner_uuid, world, chunk_x, chunk_z, flags, created_at)"
-                        + " VALUES(?,?,?,?,?,?)",
-                owner.toString(), world, chunkX, chunkZ, encodeFlags(flags),
-                System.currentTimeMillis()).join();
+    public CompletableFuture<Void> insertClaim(long id, UUID owner, String world, int chunkX, int chunkZ,
+                                              Map<String, String> flags) {
+        return namespace.execute(
+                "INSERT INTO " + claims + "(id, owner_uuid, world, chunk_x, chunk_z, flags, created_at)"
+                        + " VALUES(?,?,?,?,?,?,?)",
+                id, owner.toString(), world, chunkX, chunkZ, encodeFlags(flags),
+                System.currentTimeMillis()).thenApply(ignored -> null);
     }
 
-    public void deleteClaim(long id) {
-        PiResult<Void> result = namespace.transaction(tx -> {
+    public CompletableFuture<Void> deleteClaim(long id) {
+        return namespace.transaction(tx -> {
             tx.execute("DELETE FROM " + trust + " WHERE claim_id=?", id);
             tx.execute("DELETE FROM " + claims + " WHERE id=?", id);
-        }).join();
-        if (!result.ok()) {
-            throw new PiException(result.error() == null ? ErrorCode.STORAGE_ERROR : result.error(),
-                    result.message() == null ? "claim delete failed" : result.message());
-        }
-    }
-
-    public void setFlags(long id, Map<String, String> flags) {
-        namespace.execute("UPDATE " + claims + " SET flags=? WHERE id=?",
-                encodeFlags(flags), id).join();
-    }
-
-    public void addTrust(long claimId, UUID player) {
-        namespace.execute(
-                "INSERT OR IGNORE INTO " + trust + "(claim_id, player_uuid, granted_at) VALUES(?,?,?)",
-                claimId, player.toString(), System.currentTimeMillis()).join();
-    }
-
-    public void removeTrust(long claimId, UUID player) {
-        namespace.execute("DELETE FROM " + trust + " WHERE claim_id=? AND player_uuid=?",
-                claimId, player.toString()).join();
-    }
-
-    public List<ClaimProvider.ClaimCount> top(int limit) {
-        List<Storage.Row> rows = namespace.query(
-                "SELECT owner_uuid, COUNT(*) AS amount FROM " + claims
-                        + " GROUP BY owner_uuid ORDER BY amount DESC LIMIT ?",
-                Math.max(1, Math.min(100, limit))).join();
-        List<ClaimProvider.ClaimCount> result = new ArrayList<>(rows.size());
-        for (Storage.Row row : rows) {
-            try {
-                result.add(new ClaimProvider.ClaimCount(
-                        UUID.fromString(row.getString("owner_uuid")), row.getInt("amount")));
-            } catch (RuntimeException ignored) {
-                // skip malformed rows
+        }).thenAccept(result -> {
+            if (!result.ok()) {
+                throw new PiException(result.error() == null ? ErrorCode.STORAGE_ERROR : result.error(),
+                        result.message() == null ? "claim delete failed" : result.message());
             }
-        }
-        return result;
+        });
+    }
+
+    public CompletableFuture<Void> setFlags(long id, Map<String, String> flags) {
+        return namespace.execute("UPDATE " + claims + " SET flags=? WHERE id=?",
+                encodeFlags(flags), id).thenApply(ignored -> null);
+    }
+
+    public CompletableFuture<Void> addTrust(long claimId, UUID player) {
+        return namespace.execute(
+                "INSERT OR IGNORE INTO " + trust + "(claim_id, player_uuid, granted_at) VALUES(?,?,?)",
+                claimId, player.toString(), System.currentTimeMillis()).thenApply(ignored -> null);
+    }
+
+    public CompletableFuture<Void> removeTrust(long claimId, UUID player) {
+        return namespace.execute("DELETE FROM " + trust + " WHERE claim_id=? AND player_uuid=?",
+                claimId, player.toString()).thenApply(ignored -> null);
     }
 
     public static String encodeFlags(Map<String, String> flags) {

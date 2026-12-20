@@ -241,6 +241,7 @@ public final class ModuleManagerImpl implements ModuleManager {
                 LOG.error("module {} failed during onDisable", entry.module.id(), ex);
             }
             services.events.unregisterAll(entry.module);
+            services.scheduler.cancelAll(entry.module);
         }
     }
 
@@ -319,6 +320,7 @@ public final class ModuleManagerImpl implements ModuleManager {
             LOG.error("module {} failed during cleanup", entry.module.id(), cleanup);
         }
         services.events.unregisterAll(entry.module);
+        services.scheduler.cancelAll(entry.module);
         set(entry, ModuleState.FAILED, false, "error: " + ex.getMessage());
     }
 
@@ -390,6 +392,11 @@ public final class ModuleManagerImpl implements ModuleManager {
         @Override
         public ClaimProvider claims() {
             return services.claims;
+        }
+
+        @Override
+        public dev.pi.api.menu.MenuItemService menuItems() {
+            return services.menuItems;
         }
 
         @Override

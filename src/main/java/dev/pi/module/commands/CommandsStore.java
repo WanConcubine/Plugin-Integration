@@ -1,5 +1,8 @@
 package dev.pi.module.commands;
 
+import dev.pi.api.PiLogger;
+import dev.pi.api.storage.AsyncWrites;
+import dev.pi.api.storage.SchemaMigrations;
 import dev.pi.api.storage.Storage;
 
 import java.util.ArrayList;
@@ -26,6 +29,7 @@ public final class CommandsStore {
     }
 
     private final Storage.StorageNamespace namespace;
+    private final PiLogger logger;
     private final String homesTable;
     private final String warpsTable;
     private final String backTable;
@@ -36,8 +40,9 @@ public final class CommandsStore {
     private final Map<UUID, Back> backs = new ConcurrentHashMap<>();
     private final Map<UUID, Seen> seen = new ConcurrentHashMap<>();
 
-    public CommandsStore(Storage.StorageNamespace namespace) {
+    public CommandsStore(Storage.StorageNamespace namespace, PiLogger logger) {
         this.namespace = namespace;
+        this.logger = logger;
         this.homesTable = namespace.table("homes");
         this.warpsTable = namespace.table("warps");
         this.backTable = namespace.table("back");
@@ -45,7 +50,9 @@ public final class CommandsStore {
     }
 
     public CompletableFuture<Void> init() {
-        return namespace.execute("""
+        return SchemaMigrations.apply(namespace, "commands", List.of(
+                new SchemaMigrations.Migration(1,
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             player_uuid TEXT NOT NULL,
                             name TEXT NOT NULL,
@@ -58,8 +65,8 @@ public final class CommandsStore {
                             created_at INTEGER NOT NULL,
                             PRIMARY KEY (player_uuid, name)
                         )
-                        """.formatted(homesTable))
-                .thenCompose(ignored -> namespace.execute("""
+                        """.formatted(homesTable),
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             name TEXT PRIMARY KEY,
                             world TEXT NOT NULL,
@@ -72,8 +79,8 @@ public final class CommandsStore {
                             created_by TEXT,
                             created_at INTEGER NOT NULL
                         )
-                        """.formatted(warpsTable)))
-                .thenCompose(ignored -> namespace.execute("""
+                        """.formatted(warpsTable),
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             player_uuid TEXT PRIMARY KEY,
                             world TEXT NOT NULL,
@@ -85,16 +92,15 @@ public final class CommandsStore {
                             kind TEXT NOT NULL,
                             updated_at INTEGER NOT NULL
                         )
-                        """.formatted(backTable)))
-                .thenCompose(ignored -> namespace.execute("""
+                        """.formatted(backTable),
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             player_uuid TEXT PRIMARY KEY,
                             last_login INTEGER,
                             last_logout INTEGER,
                             last_seen INTEGER
                         )
-                        """.formatted(seenTable)))
-                .thenCompose(ignored -> loadAll());
+                        """.formatted(seenTable)))).thenCompose(ignored -> loadAll());
     }
 
     private CompletableFuture<Void> loadAll() {
@@ -190,7 +196,7 @@ public final class CommandsStore {
     public void setHome(UUID player, Home home) {
         homes.computeIfAbsent(player, key -> new ConcurrentHashMap<>())
                 .put(home.name().toLowerCase(), home);
-        namespace.execute("""
+        submit("home save", """
                         INSERT OR REPLACE INTO %s
                         (player_uuid, name, world, x, y, z, yaw, pitch, created_at)
                         VALUES (?,?,?,?,?,?,?,?,?)
@@ -205,7 +211,8 @@ public final class CommandsStore {
         if (owned != null) {
             owned.remove(name.toLowerCase());
         }
-        namespace.execute("DELETE FROM " + homesTable + " WHERE player_uuid = ? AND name = ?",
+        submit("home delete",
+                "DELETE FROM " + homesTable + " WHERE player_uuid = ? AND name = ?",
                 player.toString(), name.toLowerCase());
     }
 
@@ -221,7 +228,7 @@ public final class CommandsStore {
 
     public void setWarp(Warp warp, UUID creator) {
         warps.put(warp.name().toLowerCase(), warp);
-        namespace.execute("""
+        submit("warp save", """
                         INSERT OR REPLACE INTO %s
                         (name, world, x, y, z, yaw, pitch, permission, created_by, created_at)
                         VALUES (?,?,?,?,?,?,?,?,?,?)
@@ -233,7 +240,8 @@ public final class CommandsStore {
 
     public void deleteWarp(String name) {
         warps.remove(name.toLowerCase());
-        namespace.execute("DELETE FROM " + warpsTable + " WHERE name = ?", name.toLowerCase());
+        submit("warp delete",
+                "DELETE FROM " + warpsTable + " WHERE name = ?", name.toLowerCase());
     }
 
     public Optional<Back> back(UUID player) {
@@ -242,7 +250,7 @@ public final class CommandsStore {
 
     public void setBack(UUID player, Back back) {
         backs.put(player, back);
-        namespace.execute("""
+        submit("back save", """
                         INSERT OR REPLACE INTO %s
                         (player_uuid, world, x, y, z, yaw, pitch, kind, updated_at)
                         VALUES (?,?,?,?,?,?,?,?,?)
@@ -272,12 +280,17 @@ public final class CommandsStore {
     }
 
     private void persistSeen(UUID player, Seen value) {
-        namespace.execute("""
+        submit("seen save", """
                         INSERT OR REPLACE INTO %s
                         (player_uuid, last_login, last_logout, last_seen)
                         VALUES (?,?,?,?)
                         """.formatted(seenTable),
                 player.toString(), value.lastLogin(), value.lastLogout(), value.lastSeen());
+    }
+
+    private void submit(String description, String sql, Object... params) {
+        AsyncWrites.submit(logger, description,
+                () -> namespace.execute(sql, params).thenApply(ignored -> null));
     }
 
     private static UUID uuid(String raw) {

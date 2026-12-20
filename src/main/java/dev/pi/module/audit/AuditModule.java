@@ -65,10 +65,10 @@ public final class AuditModule implements PiModule {
         });
         listener = new AuditListener(this);
         ctx.events().register(this, listener);
-        flushTask = ctx.scheduler().repeatOnServer(20, this::flushNow);
+        flushTask = ctx.scheduler().repeatOnServer(this, 20, this::flushNow);
         if (retentionDays > 0) {
             ready.thenCompose(ignored -> autoPurge());
-            purgeTask = ctx.scheduler().repeatOnServer(6 * 60 * 60 * 20, this::autoPurge);
+            purgeTask = ctx.scheduler().repeatOnServer(this, 6 * 60 * 60 * 20, this::autoPurge);
         }
         enabled = true;
         ctx.logger().info("audit enabled (blocks={}, containers={}, commands={}, sessions={}, economy={}, retention={}d)",
@@ -93,7 +93,7 @@ public final class AuditModule implements PiModule {
             }
             if (retentionDays > 0 && ready != null) {
                 ready.thenCompose(ignored -> autoPurge());
-                purgeTask = ctx.scheduler().repeatOnServer(6 * 60 * 60 * 20, this::autoPurge);
+                purgeTask = ctx.scheduler().repeatOnServer(this, 6 * 60 * 60 * 20, this::autoPurge);
             }
         }
         ctx.logger().info("audit config reloaded (blocks={}, containers={}, commands={}, sessions={}, economy={}, retention={}d)",

@@ -31,8 +31,8 @@ public final class CommandsModule implements PiModule {
     @Override
     public void onRegister(ModuleContext ctx) {
         this.settings = CommandsSettings.from(ctx.config());
-        this.store = new CommandsStore(ctx.storage().namespace("commands"));
-        this.teleport = new TeleportService(settings, store, ctx.scheduler());
+        this.store = new CommandsStore(ctx.storage().namespace("commands"), ctx.logger());
+        this.teleport = new TeleportService(settings, store, ctx.scheduler(), this);
         for (var command : CommandsCommands.build(this)) {
             ctx.commands().register(this, command, Set.of());
         }
@@ -41,7 +41,7 @@ public final class CommandsModule implements PiModule {
     @Override
     public void onEnable(ModuleContext ctx) {
         this.settings = CommandsSettings.from(ctx.config());
-        this.teleport = new TeleportService(settings, store, ctx.scheduler());
+        this.teleport = new TeleportService(settings, store, ctx.scheduler(), this);
         this.ready = store.init().exceptionally(error -> {
             ctx.logger().error("commands storage init failed", error);
             return null;
@@ -58,7 +58,7 @@ public final class CommandsModule implements PiModule {
         if (teleport != null) {
             teleport.cancelAll();
         }
-        this.teleport = new TeleportService(settings, store, ctx.scheduler());
+        this.teleport = new TeleportService(settings, store, ctx.scheduler(), this);
         ctx.logger().info("commands config reloaded (homes={}, warps={}, tpa={}, rtp={})",
                 settings.homesEnabled(), settings.warpsEnabled(), settings.tpaEnabled(), settings.rtpEnabled());
     }

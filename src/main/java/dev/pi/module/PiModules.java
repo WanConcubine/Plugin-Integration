@@ -2,6 +2,7 @@ package dev.pi.module;
 
 import dev.pi.api.claim.ClaimProviderRegistry;
 import dev.pi.api.economy.EconomyServiceRegistry;
+import dev.pi.api.menu.MenuItemServiceRegistry;
 import dev.pi.api.module.PiModule;
 import dev.pi.module.audit.AuditModule;
 import dev.pi.module.chat.ChatModule;
@@ -21,17 +22,17 @@ public final class PiModules {
     }
 
     public static List<PiModule> all(EconomyServiceRegistry economyRegistry,
-                                     ClaimProviderRegistry claimRegistry) {
-        MenusModule menus = new MenusModule();
+                                     ClaimProviderRegistry claimRegistry,
+                                     MenuItemServiceRegistry menuItemRegistry) {
         return List.of(
                 new AuditModule(),
                 new PlaceholdersModule(),
                 new CommandsModule(),
-                menus,
+                new MenusModule(menuItemRegistry),
                 new ChatModule(),
                 new EconomyModule(economyRegistry),
                 new ClaimsModule(claimRegistry),
-                new ToolsModule(menus),
+                new ToolsModule(),
                 new WorldsModule(),
                 new StubModule("auth")
         );

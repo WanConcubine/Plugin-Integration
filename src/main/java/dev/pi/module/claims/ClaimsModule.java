@@ -56,7 +56,7 @@ public final class ClaimsModule implements PiModule {
         if (!settings.provider().equals("auto") && !settings.provider().equals("internal")) {
             ctx.logger().warn("claims provider '{}' is not available in v1; using internal", settings.provider());
         }
-        this.service = new ClaimsService(settings, store);
+        this.service = new ClaimsService(settings, store, ctx.logger());
         service.load(store.loadClaims(), store.loadTrust());
         service.setEnabled(true);
         registry.install(service);

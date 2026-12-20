@@ -2,6 +2,7 @@ package dev.pi.module.audit;
 
 import dev.pi.api.ErrorCode;
 import dev.pi.api.PiException;
+import dev.pi.api.storage.SchemaMigrations;
 import dev.pi.api.storage.Storage;
 
 import java.util.ArrayList;
@@ -30,7 +31,9 @@ public final class AuditStore {
     }
 
     public CompletableFuture<Void> init() {
-        return namespace.execute("""
+        return SchemaMigrations.apply(namespace, "audit", List.of(
+                new SchemaMigrations.Migration(1,
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             id INTEGER PRIMARY KEY AUTOINCREMENT,
                             ts INTEGER NOT NULL,
@@ -49,16 +52,12 @@ public final class AuditStore {
                             rolled_back INTEGER NOT NULL DEFAULT 0,
                             rollback_of INTEGER
                         )
-                        """.formatted(table))
-                .thenCompose(ignored -> namespace.execute(
-                        "CREATE INDEX IF NOT EXISTS " + namespace.table("ts_idx") + " ON " + table + "(ts)"))
-                .thenCompose(ignored -> namespace.execute(
-                        "CREATE INDEX IF NOT EXISTS " + namespace.table("pos_idx") + " ON " + table + "(world, x, z, ts)"))
-                .thenCompose(ignored -> namespace.execute(
-                        "CREATE INDEX IF NOT EXISTS " + namespace.table("player_idx") + " ON " + table + "(player_uuid, ts)"))
-                .thenCompose(ignored -> namespace.execute(
-                        "CREATE INDEX IF NOT EXISTS " + namespace.table("action_idx") + " ON " + table + "(action, ts)"))
-                .thenCompose(ignored -> namespace.execute("""
+                        """.formatted(table),
+                        "CREATE INDEX IF NOT EXISTS " + namespace.table("ts_idx") + " ON " + table + "(ts)",
+                        "CREATE INDEX IF NOT EXISTS " + namespace.table("pos_idx") + " ON " + table + "(world, x, z, ts)",
+                        "CREATE INDEX IF NOT EXISTS " + namespace.table("player_idx") + " ON " + table + "(player_uuid, ts)",
+                        "CREATE INDEX IF NOT EXISTS " + namespace.table("action_idx") + " ON " + table + "(action, ts)",
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             record_id INTEGER NOT NULL,
                             side TEXT NOT NULL,
@@ -66,21 +65,9 @@ public final class AuditStore {
                             item TEXT,
                             PRIMARY KEY (record_id, side, slot)
                         )
-                        """.formatted(snapshotTable)))
-                .thenCompose(ignored -> namespace.execute(
+                        """.formatted(snapshotTable),
                         "CREATE INDEX IF NOT EXISTS " + namespace.table("snap_record_idx")
-                                + " ON " + snapshotTable + "(record_id)"))
-                .thenCompose(ignored -> namespace.execute("""
-                        CREATE TABLE IF NOT EXISTS pi_schema_version (
-                            module TEXT PRIMARY KEY,
-                            version INTEGER NOT NULL,
-                            applied_at INTEGER NOT NULL
-                        )
-                        """))
-                .thenCompose(ignored -> namespace.execute(
-                        "INSERT OR IGNORE INTO pi_schema_version(module, version, applied_at) VALUES('audit', 1, ?)",
-                        System.currentTimeMillis()))
-                .thenApply(ignored -> null);
+                                + " ON " + snapshotTable + "(record_id)")));
     }
 
     public CompletableFuture<Void> insertBatch(List<AuditEntry> entries) {

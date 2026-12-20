@@ -1,5 +1,6 @@
 package dev.pi.module.chat;
 
+import dev.pi.api.storage.SchemaMigrations;
 import dev.pi.api.storage.Storage;
 
 import java.util.HashMap;
@@ -21,7 +22,9 @@ public final class ChatStore {
     }
 
     public CompletableFuture<Void> init() {
-        return namespace.execute("""
+        return SchemaMigrations.apply(namespace, "chat", List.of(
+                new SchemaMigrations.Migration(1,
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             player_uuid TEXT PRIMARY KEY,
                             until       BIGINT NOT NULL,
@@ -29,25 +32,14 @@ public final class ChatStore {
                             by_uuid     TEXT,
                             created_at  BIGINT NOT NULL
                         )
-                        """.formatted(mutes))
-                .thenCompose(ignored -> namespace.execute("""
+                        """.formatted(mutes),
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             player_uuid TEXT PRIMARY KEY,
                             nickname    TEXT NOT NULL,
                             updated_at  BIGINT NOT NULL
                         )
-                        """.formatted(nicknames)))
-                .thenCompose(ignored -> namespace.execute("""
-                        CREATE TABLE IF NOT EXISTS pi_schema_version (
-                            module TEXT PRIMARY KEY,
-                            version INTEGER NOT NULL,
-                            applied_at INTEGER NOT NULL
-                        )
-                        """))
-                .thenCompose(ignored -> namespace.execute(
-                        "INSERT OR IGNORE INTO pi_schema_version(module, version, applied_at) VALUES('chat', 1, ?)",
-                        System.currentTimeMillis()))
-                .thenApply(ignored -> null);
+                        """.formatted(nicknames))));
     }
 
     public Map<UUID, String> loadNicknames() {
@@ -64,17 +56,17 @@ public final class ChatStore {
         return result;
     }
 
-    public void setNickname(UUID player, String nickname) {
-        namespace.execute(
+    public CompletableFuture<Void> setNickname(UUID player, String nickname) {
+        return namespace.execute(
                 "INSERT INTO " + nicknames + "(player_uuid, nickname, updated_at) VALUES(?,?,?)"
                         + " ON CONFLICT(player_uuid) DO UPDATE SET nickname=excluded.nickname,"
                         + " updated_at=excluded.updated_at",
-                player.toString(), nickname, System.currentTimeMillis()).join();
+                player.toString(), nickname, System.currentTimeMillis()).thenApply(ignored -> null);
     }
 
-    public void clearNickname(UUID player) {
-        namespace.execute("DELETE FROM " + nicknames + " WHERE player_uuid=?",
-                player.toString()).join();
+    public CompletableFuture<Void> clearNickname(UUID player) {
+        return namespace.execute("DELETE FROM " + nicknames + " WHERE player_uuid=?",
+                player.toString()).thenApply(ignored -> null);
     }
 
     public Map<UUID, Mute> loadMutes() {
@@ -93,23 +85,24 @@ public final class ChatStore {
         return result;
     }
 
-    public void setMute(UUID player, long until, String reason, UUID by) {
-        namespace.execute(
+    public CompletableFuture<Void> setMute(UUID player, long until, String reason, UUID by) {
+        return namespace.execute(
                 "INSERT INTO " + mutes + "(player_uuid, until, reason, by_uuid, created_at)"
                         + " VALUES(?,?,?,?,?) ON CONFLICT(player_uuid) DO UPDATE SET"
                         + " until=excluded.until, reason=excluded.reason, by_uuid=excluded.by_uuid,"
                         + " created_at=excluded.created_at",
                 player.toString(), until, reason, by == null ? null : by.toString(),
-                System.currentTimeMillis()).join();
+                System.currentTimeMillis()).thenApply(ignored -> null);
     }
 
-    public void deleteMute(UUID player) {
-        namespace.execute("DELETE FROM " + mutes + " WHERE player_uuid=?",
-                player.toString()).join();
+    public CompletableFuture<Void> deleteMute(UUID player) {
+        return namespace.execute("DELETE FROM " + mutes + " WHERE player_uuid=?",
+                player.toString()).thenApply(ignored -> null);
     }
 
-    public void deleteExpiredMutes(long now) {
-        namespace.execute("DELETE FROM " + mutes + " WHERE until > 0 AND until < ?", now).join();
+    public CompletableFuture<Void> deleteExpiredMutes(long now) {
+        return namespace.execute("DELETE FROM " + mutes + " WHERE until > 0 AND until < ?", now)
+                .thenApply(ignored -> null);
     }
 
     private static UUID parseUuid(String raw) {

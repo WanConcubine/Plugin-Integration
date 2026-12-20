@@ -40,7 +40,7 @@ public final class WorldsModule implements PiModule {
         this.server = ServerLifecycleHooks.getCurrentServer();
         WorldRulesService.setEnabled(true);
         WorldRulesService.apply(server, config.allRules());
-        syncTask = ctx.scheduler().repeatOnServer(20, () -> WorldRulesService.sync(server));
+        syncTask = ctx.scheduler().repeatOnServer(this, 20, () -> WorldRulesService.sync(server));
         enabled = true;
         ctx.logger().info("worlds rules enabled (dimensions with overrides={})",
                 config.allRules().size());

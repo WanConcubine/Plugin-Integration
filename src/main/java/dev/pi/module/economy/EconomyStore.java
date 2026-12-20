@@ -4,6 +4,7 @@ import dev.pi.api.ErrorCode;
 import dev.pi.api.PiException;
 import dev.pi.api.PiResult;
 import dev.pi.api.economy.EconomyService;
+import dev.pi.api.storage.SchemaMigrations;
 import dev.pi.api.storage.Storage;
 
 import java.util.ArrayList;
@@ -25,7 +26,9 @@ public final class EconomyStore {
     }
 
     public CompletableFuture<Void> init() {
-        return namespace.execute("""
+        return SchemaMigrations.apply(namespace, "economy", List.of(
+                new SchemaMigrations.Migration(1,
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             account_uuid TEXT PRIMARY KEY,
                             name         TEXT,
@@ -33,11 +36,10 @@ public final class EconomyStore {
                             updated_at   BIGINT  NOT NULL,
                             version      INTEGER NOT NULL DEFAULT 0
                         )
-                        """.formatted(accounts))
-                .thenCompose(ignored -> namespace.execute(
+                        """.formatted(accounts),
                         "CREATE INDEX IF NOT EXISTS " + namespace.table("balance_idx")
-                                + " ON " + accounts + "(balance)"))
-                .thenCompose(ignored -> namespace.execute("""
+                                + " ON " + accounts + "(balance)",
+                        """
                         CREATE TABLE IF NOT EXISTS %s (
                             id                 INTEGER PRIMARY KEY AUTOINCREMENT,
                             ts                 BIGINT  NOT NULL,
@@ -52,27 +54,13 @@ public final class EconomyStore {
                             to_balance_after   BIGINT,
                             status             TEXT    NOT NULL
                         )
-                        """.formatted(transactions)))
-                .thenCompose(ignored -> namespace.execute(
+                        """.formatted(transactions),
                         "CREATE INDEX IF NOT EXISTS " + namespace.table("tx_ts_idx")
-                                + " ON " + transactions + "(ts)"))
-                .thenCompose(ignored -> namespace.execute(
+                                + " ON " + transactions + "(ts)",
                         "CREATE INDEX IF NOT EXISTS " + namespace.table("tx_from_idx")
-                                + " ON " + transactions + "(from_uuid, ts)"))
-                .thenCompose(ignored -> namespace.execute(
+                                + " ON " + transactions + "(from_uuid, ts)",
                         "CREATE INDEX IF NOT EXISTS " + namespace.table("tx_to_idx")
-                                + " ON " + transactions + "(to_uuid, ts)"))
-                .thenCompose(ignored -> namespace.execute("""
-                        CREATE TABLE IF NOT EXISTS pi_schema_version (
-                            module TEXT PRIMARY KEY,
-                            version INTEGER NOT NULL,
-                            applied_at INTEGER NOT NULL
-                        )
-                        """))
-                .thenCompose(ignored -> namespace.execute(
-                        "INSERT OR IGNORE INTO pi_schema_version(module, version, applied_at) VALUES('economy', 1, ?)",
-                        System.currentTimeMillis()))
-                .thenApply(ignored -> null);
+                                + " ON " + transactions + "(to_uuid, ts)")));
     }
 
     public Optional<Account> account(UUID account) {
@@ -94,29 +82,30 @@ public final class EconomyStore {
         return account(account).map(Account::balance).orElse(0L);
     }
 
-    public void ensureAccount(UUID account, String name, long startingBalance) {
+    public CompletableFuture<Void> ensureAccount(UUID account, String name, long startingBalance) {
         if (account == null) {
-            return;
+            return CompletableFuture.completedFuture(null);
         }
         long now = System.currentTimeMillis();
-        namespace.execute(
+        CompletableFuture<Void> chain = namespace.execute(
                 "INSERT OR IGNORE INTO " + accounts
                         + "(account_uuid, name, balance, updated_at, version) VALUES(?,?,?,?,0)",
-                account.toString(), name, startingBalance, now).join();
+                account.toString(), name, startingBalance, now).thenApply(ignored -> null);
         if (name != null && !name.isBlank()) {
-            namespace.execute(
+            chain = chain.thenCompose(ignored -> namespace.execute(
                     "UPDATE " + accounts + " SET name=? WHERE account_uuid=? AND (name IS NULL OR name<>?)",
-                    name, account.toString(), name).join();
+                    name, account.toString(), name).thenApply(done -> null));
         }
+        return chain;
     }
 
-    public void updateName(UUID account, String name) {
+    public CompletableFuture<Void> updateName(UUID account, String name) {
         if (account == null || name == null || name.isBlank()) {
-            return;
+            return CompletableFuture.completedFuture(null);
         }
-        namespace.execute(
+        return namespace.execute(
                 "UPDATE " + accounts + " SET name=? WHERE account_uuid=? AND (name IS NULL OR name<>?)",
-                name, account.toString(), name).join();
+                name, account.toString(), name).thenApply(ignored -> null);
     }
 
     public List<EconomyService.BalanceEntry> top(int limit) {

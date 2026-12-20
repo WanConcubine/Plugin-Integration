@@ -3,15 +3,19 @@ package dev.pi.module.economy;
 import dev.pi.api.economy.EconomyServiceRegistry;
 import dev.pi.api.module.ModuleContext;
 import dev.pi.api.module.PiModule;
+import dev.pi.api.storage.AsyncWrites;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 public final class EconomyModule implements PiModule {
 
     private final EconomyServiceRegistry registry;
 
+    private volatile ModuleContext ctx;
     private volatile EconomySettings settings;
     private volatile EconomyStore store;
     private volatile VirtualEconomyService service;
@@ -29,6 +33,7 @@ public final class EconomyModule implements PiModule {
 
     @Override
     public void onRegister(ModuleContext ctx) {
+        this.ctx = ctx;
         this.settings = EconomySettings.from(ctx.config());
         this.store = new EconomyStore(ctx.storage().namespace("economy"));
         this.service = new VirtualEconomyService(settings, store);
@@ -40,6 +45,7 @@ public final class EconomyModule implements PiModule {
 
     @Override
     public void onEnable(ModuleContext ctx) {
+        this.ctx = ctx;
         this.settings = EconomySettings.from(ctx.config());
         this.store = new EconomyStore(ctx.storage().namespace("economy"));
         this.service = new VirtualEconomyService(settings, store);
@@ -106,8 +112,10 @@ public final class EconomyModule implements PiModule {
         if (current == null || currentSettings == null || player == null) {
             return;
         }
-        current.ensureAccount(player.getUUID(), player.getGameProfile().getName(),
-                currentSettings.startingBalance());
+        UUID account = player.getUUID();
+        String name = player.getGameProfile().getName();
+        long starting = currentSettings.startingBalance();
+        persist("account init", () -> current.ensureAccount(account, name, starting));
     }
 
     public void clearPlayerState(UUID player) {
@@ -120,8 +128,13 @@ public final class EconomyModule implements PiModule {
     public void updateName(UUID account, String name) {
         EconomyStore current = store;
         if (current != null) {
-            current.updateName(account, name);
+            persist("account name update", () -> current.updateName(account, name));
         }
+    }
+
+    private void persist(String description, Supplier<CompletableFuture<Void>> write) {
+        ModuleContext current = ctx;
+        AsyncWrites.submit(current == null ? null : current.logger(), description, write);
     }
 
     public EconomySettings settings() {

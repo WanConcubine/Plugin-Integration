@@ -9,6 +9,8 @@ import dev.pi.api.economy.EconomyService;
 import dev.pi.api.economy.EconomyServiceRegistry;
 import dev.pi.api.event.EventRegistrar;
 import dev.pi.api.integration.IntegrationRegistry;
+import dev.pi.api.menu.MenuItemService;
+import dev.pi.api.menu.MenuItemServiceRegistry;
 import dev.pi.api.permission.PermissionService;
 import dev.pi.api.placeholder.PlaceholderService;
 import dev.pi.api.schedule.Scheduler;
@@ -17,6 +19,7 @@ import dev.pi.core.storage.SqliteStorage;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
@@ -50,6 +53,7 @@ public final class Services {
     private final SqliteStorage storageImpl = new SqliteStorage();
     private final EconomyImpl economyImpl = new EconomyImpl();
     private final ClaimsImpl claimsImpl = new ClaimsImpl();
+    private final MenuItemsImpl menuItemsImpl = new MenuItemsImpl();
 
     public final PermissionService permissions = permissionsImpl;
     public final EconomyService economy = economyImpl;
@@ -57,6 +61,8 @@ public final class Services {
     public final PlaceholderService placeholders = placeholdersImpl;
     public final ClaimProvider claims = claimsImpl;
     public final ClaimProviderRegistry claimRegistry = claimsImpl;
+    public final MenuItemService menuItems = menuItemsImpl;
+    public final MenuItemServiceRegistry menuItemRegistry = menuItemsImpl;
     public final Storage storage = storageImpl;
     public final Scheduler scheduler = schedulerImpl;
     public final CommandRegistrar commands = commandsImpl;
@@ -436,13 +442,45 @@ public final class Services {
         }
     }
 
+    private static final class MenuItemsImpl implements MenuItemService, MenuItemServiceRegistry {
+
+        private volatile MenuItemService delegate;
+
+        @Override
+        public void install(MenuItemService service) {
+            delegate = service;
+        }
+
+        @Override
+        public void uninstall(MenuItemService service) {
+            if (delegate == service) {
+                delegate = null;
+            }
+        }
+
+        @Override
+        public boolean isAvailable() {
+            MenuItemService current = delegate;
+            return current != null && current.isAvailable();
+        }
+
+        @Override
+        public ItemStack createMenuStack(ServerPlayer player) {
+            MenuItemService current = delegate;
+            return current == null ? ItemStack.EMPTY : current.createMenuStack(player);
+        }
+    }
+
     private static final class SchedulerImpl implements Scheduler {
+
+        private static final org.slf4j.Logger LOG = LoggerFactory.getLogger("pi.scheduler");
 
         private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "pi-scheduler");
             thread.setDaemon(true);
             return thread;
         });
+        private final Map<Object, Set<ScheduledFuture<?>>> ownerTasks = new ConcurrentHashMap<>();
 
         private MinecraftServer server;
 
@@ -456,19 +494,35 @@ public final class Services {
         }
 
         @Override
-        public void onServerLater(int delayTicks, Runnable task) {
-            executor.schedule(() -> onServer(task), Math.max(0, delayTicks) * 50L, TimeUnit.MILLISECONDS);
+        public void onServerLater(Object owner, int delayTicks, Runnable task) {
+            if (owner == null) {
+                throw new IllegalArgumentException("owner is required");
+            }
+            long delayMs = Math.max(0, delayTicks) * 50L;
+            ScheduledFuture<?>[] holder = new ScheduledFuture<?>[1];
+            synchronized (ownerTasks) {
+                holder[0] = executor.schedule(() -> {
+                    unregister(owner, holder[0]);
+                    onServer(() -> runGuarded(task));
+                }, delayMs, TimeUnit.MILLISECONDS);
+                register(owner, holder[0]);
+            }
         }
 
         @Override
-        public RepeatingTask repeatOnServer(int intervalTicks, Runnable task) {
+        public RepeatingTask repeatOnServer(Object owner, int intervalTicks, Runnable task) {
+            if (owner == null) {
+                throw new IllegalArgumentException("owner is required");
+            }
             long period = Math.max(1, intervalTicks) * 50L;
             ScheduledFuture<?> future = executor.scheduleAtFixedRate(
-                    () -> onServer(task), period, period, TimeUnit.MILLISECONDS);
+                    () -> onServer(() -> runGuarded(task)), period, period, TimeUnit.MILLISECONDS);
+            register(owner, future);
             return new RepeatingTask() {
                 @Override
                 public void cancel() {
                     future.cancel(false);
+                    unregister(owner, future);
                 }
 
                 @Override
@@ -485,7 +539,44 @@ public final class Services {
 
         @Override
         public void cancelAll(Object owner) {
-            // TODO: owner-scoped task tracking; no module schedules tasks in the skeleton.
+            if (owner == null) {
+                return;
+            }
+            Set<ScheduledFuture<?>> tasks = ownerTasks.remove(owner);
+            if (tasks != null) {
+                for (ScheduledFuture<?> future : tasks) {
+                    future.cancel(false);
+                }
+            }
+        }
+
+        private void register(Object owner, ScheduledFuture<?> future) {
+            synchronized (ownerTasks) {
+                ownerTasks.computeIfAbsent(owner, key -> ConcurrentHashMap.newKeySet()).add(future);
+            }
+        }
+
+        private void unregister(Object owner, ScheduledFuture<?> future) {
+            if (future == null) {
+                return;
+            }
+            synchronized (ownerTasks) {
+                Set<ScheduledFuture<?>> tasks = ownerTasks.get(owner);
+                if (tasks != null) {
+                    tasks.remove(future);
+                    if (tasks.isEmpty()) {
+                        ownerTasks.remove(owner);
+                    }
+                }
+            }
+        }
+
+        private static void runGuarded(Runnable task) {
+            try {
+                task.run();
+            } catch (Throwable ex) {
+                LOG.error("scheduled task failed", ex);
+            }
         }
 
         void shutdown() {

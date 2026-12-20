@@ -1,33 +1,40 @@
 package dev.pi.module.claims;
 
+import dev.pi.api.PiLogger;
 import dev.pi.api.claim.ClaimProvider;
 import dev.pi.api.event.PiClaimActionEvent;
+import dev.pi.api.storage.AsyncWrites;
 import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 
 public final class ClaimsService implements ClaimProvider {
 
     private final ClaimsStore store;
+    private final PiLogger logger;
     private final Map<String, Claim> claims = new ConcurrentHashMap<>();
     private final Map<Long, Set<UUID>> trust = new ConcurrentHashMap<>();
+    private final AtomicLong nextId = new AtomicLong();
 
     private volatile ClaimsSettings settings;
     private volatile boolean enabled;
 
-    public ClaimsService(ClaimsSettings settings, ClaimsStore store) {
+    public ClaimsService(ClaimsSettings settings, ClaimsStore store, PiLogger logger) {
         this.settings = settings;
         this.store = store;
+        this.logger = logger;
     }
 
     public void setEnabled(boolean enabled) {
@@ -45,11 +52,14 @@ public final class ClaimsService implements ClaimProvider {
     public void load(List<ClaimsStore.ClaimRow> rows, Map<Long, Set<UUID>> trusts) {
         claims.clear();
         trust.clear();
+        long maxId = 0L;
         for (ClaimsStore.ClaimRow row : rows) {
+            maxId = Math.max(maxId, row.id());
             claims.put(key(row.world(), row.chunkX(), row.chunkZ()),
                     new Claim(row.id(), row.owner(), row.world(), row.chunkX(), row.chunkZ(),
                             Map.copyOf(row.flags())));
         }
+        nextId.set(maxId);
         trusts.forEach((id, players) -> trust.put(id, ConcurrentHashMap.newKeySet()));
         trusts.forEach((id, players) -> trust.get(id).addAll(players));
     }
@@ -144,62 +154,49 @@ public final class ClaimsService implements ClaimProvider {
             return CreateResult.LIMIT_REACHED;
         }
         Map<String, String> flags = new HashMap<>(settings.defaultFlags());
-        try {
-            long id = store.insertClaim(owner, world, chunkX, chunkZ, flags);
-            claims.put(key(world, chunkX, chunkZ),
-                    new Claim(id, owner, world, chunkX, chunkZ, Map.copyOf(flags)));
-            return CreateResult.SUCCESS;
-        } catch (RuntimeException ex) {
-            return CreateResult.ERROR;
-        }
+        long id = nextId.incrementAndGet();
+        claims.put(key(world, chunkX, chunkZ),
+                new Claim(id, owner, world, chunkX, chunkZ, Map.copyOf(flags)));
+        persist("claim insert " + id,
+                () -> store.insertClaim(id, owner, world, chunkX, chunkZ, Map.copyOf(flags)));
+        return CreateResult.SUCCESS;
     }
 
     public boolean delete(Claim claim) {
-        try {
-            store.deleteClaim(claim.id());
-        } catch (RuntimeException ex) {
-            return false;
-        }
         claims.remove(key(claim.world(), claim.chunkX(), claim.chunkZ()));
         trust.remove(claim.id());
+        persist("claim delete " + claim.id(), () -> store.deleteClaim(claim.id()));
         return true;
     }
 
     public boolean addTrust(Claim claim, UUID player) {
-        try {
-            store.addTrust(claim.id(), player);
-        } catch (RuntimeException ex) {
-            return false;
-        }
         trust.computeIfAbsent(claim.id(), ignored -> ConcurrentHashMap.newKeySet()).add(player);
+        persist("claim trust add " + claim.id(), () -> store.addTrust(claim.id(), player));
         return true;
     }
 
     public boolean removeTrust(Claim claim, UUID player) {
-        try {
-            store.removeTrust(claim.id(), player);
-        } catch (RuntimeException ex) {
-            return false;
-        }
         Set<UUID> players = trust.get(claim.id());
         if (players != null) {
             players.remove(player);
         }
+        persist("claim trust remove " + claim.id(), () -> store.removeTrust(claim.id(), player));
         return true;
     }
 
     public boolean setFlag(Claim claim, String flag, String value) {
         Map<String, String> flags = new HashMap<>(claim.flags());
         flags.put(flag, value);
-        try {
-            store.setFlags(claim.id(), flags);
-        } catch (RuntimeException ex) {
-            return false;
-        }
+        Map<String, String> snapshot = Map.copyOf(flags);
         claims.put(key(claim.world(), claim.chunkX(), claim.chunkZ()),
                 new Claim(claim.id(), claim.owner(), claim.world(), claim.chunkX(), claim.chunkZ(),
-                        Map.copyOf(flags)));
+                        snapshot));
+        persist("claim flag set " + claim.id(), () -> store.setFlags(claim.id(), snapshot));
         return true;
+    }
+
+    private void persist(String description, Supplier<CompletableFuture<Void>> write) {
+        AsyncWrites.submit(logger, description, write);
     }
 
     public Optional<Claim> claim(String world, int chunkX, int chunkZ) {

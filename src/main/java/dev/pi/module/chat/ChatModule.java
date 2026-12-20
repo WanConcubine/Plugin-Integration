@@ -4,6 +4,7 @@ import dev.pi.api.event.PiChatFormatEvent;
 import dev.pi.api.module.ModuleContext;
 import dev.pi.api.module.PiModule;
 import dev.pi.api.placeholder.PlaceholderService.PlaceholderContext;
+import dev.pi.api.storage.AsyncWrites;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.common.NeoForge;
@@ -11,7 +12,9 @@ import net.neoforged.neoforge.common.NeoForge;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 public final class ChatModule implements PiModule {
@@ -50,11 +53,12 @@ public final class ChatModule implements PiModule {
         this.store = new ChatStore(ctx.storage().namespace("chat"));
         try {
             store.init().join();
-            store.deleteExpiredMutes(System.currentTimeMillis());
         } catch (RuntimeException ex) {
             ctx.logger().error("chat storage init failed", ex);
             throw ex;
         }
+        ChatStore readyStore = store;
+        persist("chat mute cleanup", () -> readyStore.deleteExpiredMutes(System.currentTimeMillis()));
         nicknames.clear();
         nicknames.putAll(store.loadNicknames());
         mutes.clear();
@@ -187,7 +191,7 @@ public final class ChatModule implements PiModule {
         String value = raw == null ? "" : raw.trim();
         if (value.equalsIgnoreCase("off") || value.equals("-") || value.isEmpty()) {
             nicknames.remove(player.getUUID());
-            store.clearNickname(player.getUUID());
+            persist("chat nickname clear", () -> store.clearNickname(player.getUUID()));
             message(player, "已清除昵称");
             return true;
         }
@@ -201,20 +205,20 @@ public final class ChatModule implements PiModule {
             return false;
         }
         nicknames.put(player.getUUID(), value);
-        store.setNickname(player.getUUID(), value);
+        persist("chat nickname save", () -> store.setNickname(player.getUUID(), value));
         message(player, "昵称已设为: " + value);
         return true;
     }
 
     public boolean mute(UUID player, long until, String reason, UUID by) {
         mutes.put(player, new ChatStore.Mute(until, reason, by));
-        store.setMute(player, until, reason, by);
+        persist("chat mute save", () -> store.setMute(player, until, reason, by));
         return true;
     }
 
     public boolean unmute(UUID player) {
         ChatStore.Mute removed = mutes.remove(player);
-        store.deleteMute(player);
+        persist("chat mute delete", () -> store.deleteMute(player));
         return removed != null;
     }
 
@@ -225,10 +229,15 @@ public final class ChatModule implements PiModule {
         }
         if (mute.until() > 0 && mute.until() < System.currentTimeMillis()) {
             mutes.remove(player);
-            store.deleteMute(player);
+            persist("chat mute expiry", () -> store.deleteMute(player));
             return false;
         }
         return true;
+    }
+
+    private void persist(String description, Supplier<CompletableFuture<Void>> write) {
+        ModuleContext current = ctx;
+        AsyncWrites.submit(current == null ? null : current.logger(), description, write);
     }
 
     public String muteRemaining(UUID player) {

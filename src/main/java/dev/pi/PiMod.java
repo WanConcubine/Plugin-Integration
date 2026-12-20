@@ -30,7 +30,7 @@ public final class PiMod {
         PiLogger logger = services.logger("core");
         this.config = new ConfigService(FMLPaths.CONFIGDIR.get().resolve("pi"), logger);
         this.modules = new ModuleManagerImpl(config, services,
-                PiModules.all(services.economyRegistry, services.claimRegistry));
+                PiModules.all(services.economyRegistry, services.claimRegistry, services.menuItemRegistry));
 
         NeoForge.EVENT_BUS.addListener(this::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(this::onServerStarted);

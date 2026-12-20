@@ -102,6 +102,7 @@ public interface ModuleContext {
     EconomyService economy();        // 始终非空；isAvailable() 判断
     PlaceholderService placeholders();
     ClaimProvider claims();          // 始终非空；isAvailable() 判断
+    MenuItemService menuItems();     // 始终非空；isAvailable() 判断（菜单物品由 menus 提供）
     Storage storage();
 
     Scheduler scheduler();

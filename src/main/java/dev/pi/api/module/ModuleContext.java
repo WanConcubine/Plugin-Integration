@@ -6,6 +6,7 @@ import dev.pi.api.command.CommandRegistrar;
 import dev.pi.api.economy.EconomyService;
 import dev.pi.api.event.EventRegistrar;
 import dev.pi.api.integration.IntegrationRegistry;
+import dev.pi.api.menu.MenuItemService;
 import dev.pi.api.permission.PermissionService;
 import dev.pi.api.placeholder.PlaceholderService;
 import dev.pi.api.schedule.Scheduler;
@@ -26,6 +27,8 @@ public interface ModuleContext {
     PlaceholderService placeholders();
 
     ClaimProvider claims();
+
+    MenuItemService menuItems();
 
     Storage storage();
 

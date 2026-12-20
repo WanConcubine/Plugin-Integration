@@ -1,6 +1,8 @@
 package dev.pi.module.menus;
 
 import dev.pi.api.event.PiMenuOpenEvent;
+import dev.pi.api.menu.MenuItemService;
+import dev.pi.api.menu.MenuItemServiceRegistry;
 import dev.pi.api.module.ModuleContext;
 import dev.pi.api.module.PiModule;
 import dev.pi.api.placeholder.PlaceholderService.PlaceholderContext;
@@ -30,10 +32,11 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-public final class MenusModule implements PiModule {
+public final class MenusModule implements PiModule, MenuItemService {
 
     private static final String MENU_ITEM_TAG = "pi_menu_item";
 
+    private final MenuItemServiceRegistry menuItemRegistry;
     private volatile ModuleContext ctx;
     private volatile Map<String, MenuDefinition> menus = Map.of();
     private volatile MenuTriggerSettings trigger = MenuTriggerSettings.defaults();
@@ -43,6 +46,10 @@ public final class MenusModule implements PiModule {
     private volatile int defaultSize = 27;
 
     private final Map<UUID, Long> lastClicks = new ConcurrentHashMap<>();
+
+    public MenusModule(MenuItemServiceRegistry menuItemRegistry) {
+        this.menuItemRegistry = menuItemRegistry;
+    }
 
     @Override
     public String id() {
@@ -66,6 +73,7 @@ public final class MenusModule implements PiModule {
         this.listener = new MenusListener(this);
         ctx.events().register(this, listener);
         this.enabled = true;
+        menuItemRegistry.install(this);
         ctx.logger().info("menus enabled: {} menu(s), click_cooldown={}ms, menu_item={}",
                 menus.size(), clickCooldownMs, trigger.enabled());
     }
@@ -79,6 +87,7 @@ public final class MenusModule implements PiModule {
     @Override
     public void onDisable(ModuleContext ctx) {
         enabled = false;
+        menuItemRegistry.uninstall(this);
         if (listener != null) {
             ctx.events().unregisterAll(this);
             listener = null;
@@ -328,7 +337,18 @@ public final class MenusModule implements PiModule {
         return target == null || target.isBlank() ? null : target;
     }
 
-    public ItemStack createTriggerStack(ServerPlayer player) {
+    @Override
+    public boolean isAvailable() {
+        return triggerEnabled();
+    }
+
+    @Override
+    public ItemStack createMenuStack(ServerPlayer player) {
+        ItemStack stack = createTriggerStack(player);
+        return stack == null ? ItemStack.EMPTY : stack;
+    }
+
+    private ItemStack createTriggerStack(ServerPlayer player) {
         if (!triggerEnabled()) {
             return null;
         }

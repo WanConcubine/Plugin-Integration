@@ -14,13 +14,15 @@ public final class TeleportService {
     private final CommandsSettings settings;
     private final CommandsStore store;
     private final Scheduler scheduler;
+    private final Object owner;
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
 
-    public TeleportService(CommandsSettings settings, CommandsStore store, Scheduler scheduler) {
+    public TeleportService(CommandsSettings settings, CommandsStore store, Scheduler scheduler, Object owner) {
         this.settings = settings;
         this.store = store;
         this.scheduler = scheduler;
+        this.owner = owner;
     }
 
     public boolean request(ServerPlayer player,
@@ -49,8 +51,8 @@ public final class TeleportService {
                 player.level().dimension().location().toString(),
                 cooldownSeconds, recordBack);
         pending.put(player.getUUID(), entry);
-        entry.task = scheduler.repeatOnServer(5, () -> checkStillValid(player));
-        scheduler.onServerLater(Math.max(1, warmupSeconds) * 20, () -> finish(player.getUUID()));
+        entry.task = scheduler.repeatOnServer(owner, 5, () -> checkStillValid(player));
+        scheduler.onServerLater(owner, Math.max(1, warmupSeconds) * 20, () -> finish(player.getUUID()));
         message(player, "传送将在 " + CommandsUtil.formatSeconds(warmupSeconds) + " 后执行，移动或受伤会取消");
         return true;
     }

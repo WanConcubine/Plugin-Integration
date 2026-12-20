@@ -1,5 +1,6 @@
 package dev.pi.module.tools;
 
+import dev.pi.api.storage.SchemaMigrations;
 import dev.pi.api.storage.Storage;
 
 import java.util.HashMap;
@@ -23,33 +24,23 @@ public final class ToolsStore {
     }
 
     public CompletableFuture<Void> init() {
-        return namespace.execute("""
+        return SchemaMigrations.apply(namespace, "tools", List.of(
+                new SchemaMigrations.Migration(1, """
                         CREATE TABLE IF NOT EXISTS %s (
                             player_uuid TEXT NOT NULL,
                             kit         TEXT NOT NULL,
                             until       BIGINT NOT NULL,
                             PRIMARY KEY (player_uuid, kit)
                         )
-                        """.formatted(cooldowns))
-                .thenCompose(ignored -> namespace.execute("""
+                        """.formatted(cooldowns)),
+                new SchemaMigrations.Migration(2, """
                         CREATE TABLE IF NOT EXISTS %s (
                             player_uuid TEXT NOT NULL,
                             kit         TEXT NOT NULL,
                             claimed_at  BIGINT NOT NULL,
                             PRIMARY KEY (player_uuid, kit)
                         )
-                        """.formatted(autoClaims)))
-                .thenCompose(ignored -> namespace.execute("""
-                        CREATE TABLE IF NOT EXISTS pi_schema_version (
-                            module TEXT PRIMARY KEY,
-                            version INTEGER NOT NULL,
-                            applied_at INTEGER NOT NULL
-                        )
-                        """))
-                .thenCompose(ignored -> namespace.execute(
-                        "INSERT OR IGNORE INTO pi_schema_version(module, version, applied_at) VALUES('tools', 1, ?)",
-                        System.currentTimeMillis()))
-                .thenApply(ignored -> null);
+                        """.formatted(autoClaims))));
     }
 
     public Map<String, Long> loadCooldowns() {

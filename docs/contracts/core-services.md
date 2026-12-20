@@ -231,6 +231,25 @@ public enum ClaimAction {
 - `isAllowed` 在提供者不可用时返回 `false`（安全默认），并记录一次降级日志。
 - flags 使用统一键名（见 [modules.md](modules.md)），提供者负责映射。
 
+## 5.1 MenuItemService
+
+```java
+package dev.pi.api.menu;
+
+public interface MenuItemService {
+
+    boolean isAvailable();
+
+    ItemStack createMenuStack(ServerPlayer player); // 不可用时返回 ItemStack.EMPTY
+}
+```
+
+契约：
+
+- 由 menus 模块在启用时安装、禁用时卸载；其它模块（如 tools 礼包）只依赖本接口，不直接引用 `MenusModule`。
+- 主线程调用；返回当前配置生成的菜单物品（带 `custom_data.pi_menu_item` 标记）。
+- 不可用或 `menu_item.enabled=false` 时 `isAvailable()==false`，`createMenuStack` 返回空物品。
+
 ## 6. Storage
 
 ```java
@@ -286,6 +305,12 @@ public interface Row {
 - 连接生命周期由 core 管理；模块不得关闭共享连接。
 - 关闭服务器时 core 负责刷新队列。
 
+补充（2026-12-20）：
+
+- `SchemaMigrations.apply(namespace, module, migrations)` 提供统一版本迁移：自动建 `pi_schema_version`、按版本在事务内执行未应用的语句并更新版本；失败回滚本次迁移。
+- `AsyncWrites.submit(logger, description, supplier)` 提供非事务性写回的异步提交：内存先记、后台执行，失败重试 3 次（200/400ms 退避）后记 ERROR。
+- 经济交易/余额查询仍同步等待事务结果（v1 正确性边界）；模块启用阶段的初始化加载仍同步完成。
+
 ## 7. Scheduler
 
 ```java
@@ -295,9 +320,9 @@ public interface Scheduler {
 
     void onServer(Runnable task);
 
-    void onServerLater(int delayTicks, Runnable task);
+    void onServerLater(Object owner, int delayTicks, Runnable task);
 
-    RepeatingTask repeatOnServer(int intervalTicks, Runnable task);
+    RepeatingTask repeatOnServer(Object owner, int intervalTicks, Runnable task);
 
     CompletableFuture<Void> async(Runnable task);
 
@@ -312,7 +337,7 @@ public interface RepeatingTask {
 
 契约：
 
-- 所有任务必须绑定 owner（通常是模块实例）；`onDisable` 时由 core 自动 `cancelAll(owner)`。
+- 所有延时/周期任务必须传入 owner（通常是模块实例）；`onDisable` / 失败清理时由 core 自动 `cancelAll(owner)`，并显式取消所有已登记的 `ScheduledFuture`。
 - `onServer*` 必须保证在主线程执行；`async` 使用 core 共享线程池。
 - 任务异常必须捕获并记录，不得中断调度循环。
 - 禁止在任务中阻塞主线程；I/O 使用 `async`。
