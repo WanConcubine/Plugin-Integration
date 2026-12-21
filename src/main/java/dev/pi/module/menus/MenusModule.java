@@ -39,7 +39,8 @@ public final class MenusModule implements PiModule, MenuItemService {
     private final MenuItemServiceRegistry menuItemRegistry;
     private volatile ModuleContext ctx;
     private volatile Map<String, MenuDefinition> menus = Map.of();
-    private volatile MenuTriggerSettings trigger = MenuTriggerSettings.defaults();
+    private volatile MenuTriggerSettings trigger = new MenuTriggerSettings(
+            true, "main", "minecraft:compass", "", List.of(), true);
     private volatile MenusListener listener;
     private volatile boolean enabled;
     private volatile int clickCooldownMs = 250;
@@ -64,7 +65,7 @@ public final class MenusModule implements PiModule, MenuItemService {
     public void onRegister(ModuleContext ctx) {
         this.ctx = ctx;
         readSettings();
-        this.menus = MenuLoader.load(menuDirectory(), defaultSize);
+        this.menus = MenuLoader.load(menuDirectory(), defaultSize, ctx.messages().language());
         ctx.commands().registerSubcommand(this, "pi", MenusCommands.piRoot(this));
         ctx.commands().register(this, MenusCommands.aliasRoot(this), Set.of());
     }
@@ -73,7 +74,7 @@ public final class MenusModule implements PiModule, MenuItemService {
     public void onEnable(ModuleContext ctx) {
         this.ctx = ctx;
         readSettings();
-        this.menus = MenuLoader.load(menuDirectory(), defaultSize);
+        this.menus = MenuLoader.load(menuDirectory(), defaultSize, ctx.messages().language());
         this.listener = new MenusListener(this);
         ctx.events().register(this, listener);
         this.enabled = true;
@@ -104,7 +105,7 @@ public final class MenusModule implements PiModule, MenuItemService {
             return 0;
         }
         readSettings();
-        this.menus = MenuLoader.load(menuDirectory(), defaultSize);
+        this.menus = MenuLoader.load(menuDirectory(), defaultSize, ctx.messages().language());
         return menus.size();
     }
 
@@ -114,7 +115,7 @@ public final class MenusModule implements PiModule, MenuItemService {
         }
         clickCooldownMs = Math.max(0, ctx.config().getInt("click_cooldown_ms", 250));
         defaultSize = clampSize(ctx.config().getInt("default_size", 27));
-        trigger = MenuTriggerSettings.from(ctx.config());
+        trigger = MenuTriggerSettings.from(ctx.config(), ctx.messages());
     }
 
     private Path menuDirectory() {

@@ -1,0 +1,25 @@
+# PI Suite 权限与显示组（前缀 / 后缀 / 称号）
+provider: auto        # auto | luckperms | vanilla
+fallback_builtin: true # LuckPerms 前缀/后缀为空时回退内置显示组
+# 按 priority 从高到低取第一个满足的组；op_level 表示所需 OP 等级
+# prefix 末尾的颜色码会延续到玩家名，例如 &c[OP]  让名字变红
+groups:
+  op:
+    priority: 100
+    op_level: 2
+    permission: ""
+    prefix: "&c[OP] "
+    suffix: ""
+  player:
+    priority: 0
+    op_level: 0
+    permission: ""
+    prefix: "&a"
+    suffix: ""
+# 称号示例：
+#  vip:
+#    priority: 50
+#    op_level: 0
+#    permission: pi.title.vip
+#    prefix: "&6[VIP] "
+#    suffix: " &7[尊贵]"

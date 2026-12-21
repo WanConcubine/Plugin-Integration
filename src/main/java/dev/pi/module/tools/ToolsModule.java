@@ -53,7 +53,7 @@ public final class ToolsModule implements PiModule {
     @Override
     public void onRegister(ModuleContext ctx) {
         this.ctx = ctx;
-        this.settings = ToolsSettings.from(ctx.config());
+        this.settings = ToolsSettings.from(ctx.config(), ctx.messages());
         this.store = new ToolsStore(ctx.storage().namespace("tools"));
         ctx.commands().register(this, ToolsCommands.kitRoot(this), Set.of());
         ctx.commands().registerSubcommand(this, "pi", ToolsCommands.piRoot(this));
@@ -62,7 +62,7 @@ public final class ToolsModule implements PiModule {
     @Override
     public void onEnable(ModuleContext ctx) {
         this.ctx = ctx;
-        this.settings = ToolsSettings.from(ctx.config());
+        this.settings = ToolsSettings.from(ctx.config(), ctx.messages());
         this.store = new ToolsStore(ctx.storage().namespace("tools"));
         try {
             store.init().join();
@@ -89,7 +89,7 @@ public final class ToolsModule implements PiModule {
 
     @Override
     public void reloadConfig(ModuleContext ctx) {
-        this.settings = ToolsSettings.from(ctx.config());
+        this.settings = ToolsSettings.from(ctx.config(), ctx.messages());
         this.maintenance = settings.maintenanceEnabled();
         this.motdLine1 = settings.motdLine1();
         this.motdLine2 = settings.motdLine2();

@@ -34,11 +34,12 @@ public final class ShopService {
     public ShopService(EconomyModule module) {
         this.module = module;
         this.file = FMLPaths.CONFIGDIR.get().resolve("pi").resolve("shop.yml");
-        this.definition = new ShopDefinition("&8服务器商店", DEFAULT_SIZE, Map.of());
+        this.definition = new ShopDefinition(module.messages().get("defaults.shop.title"), DEFAULT_SIZE, Map.of());
     }
 
     public int reload() {
-        this.definition = ShopLoader.load(file, DEFAULT_SIZE);
+        this.definition = ShopLoader.load(file, DEFAULT_SIZE,
+                module.messages().get("defaults.shop.title"), module.messages().language());
         return definition.items().size();
     }
 

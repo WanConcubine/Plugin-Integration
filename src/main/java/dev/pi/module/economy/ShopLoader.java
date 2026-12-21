@@ -10,6 +10,7 @@ import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -26,18 +27,18 @@ public final class ShopLoader {
     private ShopLoader() {
     }
 
-    public static ShopDefinition load(Path file, int defaultSize) {
-        createDefault(file);
+    public static ShopDefinition load(Path file, int defaultSize, String defaultTitle, String language) {
+        createDefault(file, language);
         if (!Files.exists(file)) {
-            return new ShopDefinition("&8服务器商店", defaultSize, Map.of());
+            return new ShopDefinition(defaultTitle, defaultSize, Map.of());
         }
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             Object loaded = YAML.load(reader);
             if (!(loaded instanceof Map<?, ?> map)) {
                 LOG.warn("shop file {} is not a mapping", file);
-                return new ShopDefinition("&8服务器商店", defaultSize, Map.of());
+                return new ShopDefinition(defaultTitle, defaultSize, Map.of());
             }
-            String title = string(map.get("title"), "&8服务器商店");
+            String title = string(map.get("title"), defaultTitle);
             int size = clampSize(integer(map.get("size"), defaultSize));
             Map<Integer, ShopItem> items = new LinkedHashMap<>();
             if (map.get("items") instanceof Map<?, ?> itemMap) {
@@ -54,7 +55,7 @@ public final class ShopLoader {
             return new ShopDefinition(title, size, Map.copyOf(items));
         } catch (Exception ex) {
             LOG.error("failed to load shop {}", file, ex);
-            return new ShopDefinition("&8服务器商店", defaultSize, Map.of());
+            return new ShopDefinition(defaultTitle, defaultSize, Map.of());
         }
     }
 
@@ -77,36 +78,23 @@ public final class ShopLoader {
         return new ShopItem(key.toLowerCase(java.util.Locale.ROOT), slot, item.get(), amount, buy, sell);
     }
 
-    private static void createDefault(Path file) {
+    private static void createDefault(Path file, String language) {
         if (Files.exists(file)) {
             return;
         }
-        try {
+        String lang = "zh_cn".equalsIgnoreCase(language) ? "zh_cn" : "en_us";
+        ClassLoader loader = ShopLoader.class.getClassLoader();
+        InputStream stream = loader.getResourceAsStream("assets/pi/defaults/" + lang + "/shop.yml");
+        if (stream == null && !"zh_cn".equals(lang)) {
+            stream = loader.getResourceAsStream("assets/pi/defaults/zh_cn/shop.yml");
+        }
+        if (stream == null) {
+            LOG.warn("missing default shop template for {}", lang);
+            return;
+        }
+        try (InputStream input = stream) {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, """
-                    # PI Suite shop（价格单位为最小单位；decimals=2 时 100 = 1.00）
-                    title: "&8服务器商店"
-                    size: 27
-                    items:
-                      apple:
-                        slot: 10
-                        material: minecraft:apple
-                        amount: 1
-                        buy: 100
-                        sell: 50
-                      bread:
-                        slot: 12
-                        material: minecraft:bread
-                        amount: 1
-                        buy: 150
-                        sell: 75
-                      stone:
-                        slot: 14
-                        material: minecraft:stone
-                        amount: 16
-                        buy: 200
-                        sell: 100
-                    """, StandardCharsets.UTF_8);
+            Files.writeString(file, new String(input.readAllBytes(), StandardCharsets.UTF_8), StandardCharsets.UTF_8);
         } catch (IOException ex) {
             LOG.error("failed to create default shop {}", file, ex);
         }

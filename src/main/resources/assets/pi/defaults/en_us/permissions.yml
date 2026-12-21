@@ -1,0 +1,25 @@
+# PI Suite permissions and display groups (prefix / suffix / titles)
+provider: auto        # auto | luckperms | vanilla
+fallback_builtin: true # fall back to builtin groups when LuckPerms prefix/suffix is empty
+# Groups are matched by priority (highest first); op_level is the required OP level
+# A color code at the end of prefix carries over to the player name, e.g. &c[OP]  makes the name red
+groups:
+  op:
+    priority: 100
+    op_level: 2
+    permission: ""
+    prefix: "&c[OP] "
+    suffix: ""
+  player:
+    priority: 0
+    op_level: 0
+    permission: ""
+    prefix: "&a"
+    suffix: ""
+# Title example:
+#  vip:
+#    priority: 50
+#    op_level: 0
+#    permission: pi.title.vip
+#    prefix: "&6[VIP] "
+#    suffix: " &7[Noble]"

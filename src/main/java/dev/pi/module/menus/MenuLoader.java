@@ -7,6 +7,7 @@ import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -27,8 +28,8 @@ public final class MenuLoader {
     private MenuLoader() {
     }
 
-    public static Map<String, MenuDefinition> load(Path directory, int defaultSize) {
-        createDefaults(directory);
+    public static Map<String, MenuDefinition> load(Path directory, int defaultSize, String language) {
+        createDefaults(directory, language);
         Map<String, MenuDefinition> menus = new LinkedHashMap<>();
         try (var files = Files.list(directory)) {
             files.filter(path -> path.getFileName().toString().endsWith(".yml"))
@@ -130,52 +131,39 @@ public final class MenuLoader {
                 List.copyOf(actions), List.copyOf(conditions));
     }
 
-    private static void createDefaults(Path directory) {
+    private static void createDefaults(Path directory, String language) {
         try {
             Files.createDirectories(directory);
             Path main = directory.resolve("main.yml");
             if (Files.exists(main)) {
                 return;
             }
-            Files.writeString(main, """
-                    id: main
-                    title: "&8主菜单"
-                    size: 27
-                    items:
-                      spawn:
-                        slot: 11
-                        material: minecraft:compass
-                        name: "&a回出生点"
-                        lore:
-                          - "&7点击传送"
-                        actions:
-                          - type: command
-                            command: spawn
-                      info:
-                        slot: 13
-                        material: minecraft:book
-                        name: "&ePI Suite"
-                        lore:
-                          - "&7你好，%pi_player_name%"
-                        actions:
-                          - type: message
-                            message: "&a这是 PI Suite 菜单示例"
-                      rtp:
-                        slot: 15
-                        material: minecraft:ender_pearl
-                        name: "&b随机传送"
-                        actions:
-                          - type: command
-                            command: rtp
-                      close:
-                        slot: 22
-                        material: minecraft:barrier
-                        name: "&c关闭"
-                        actions:
-                          - type: close
-                    """, StandardCharsets.UTF_8);
+            String content = loadDefaultMenu(language);
+            if (content == null) {
+                return;
+            }
+            Files.writeString(main, content, StandardCharsets.UTF_8);
         } catch (IOException ex) {
             LOG.error("failed to create default menu directory {}", directory, ex);
+        }
+    }
+
+    private static String loadDefaultMenu(String language) {
+        String lang = "zh_cn".equalsIgnoreCase(language) ? "zh_cn" : "en_us";
+        ClassLoader loader = MenuLoader.class.getClassLoader();
+        InputStream stream = loader.getResourceAsStream("assets/pi/defaults/" + lang + "/menu-main.yml");
+        if (stream == null && !"zh_cn".equals(lang)) {
+            stream = loader.getResourceAsStream("assets/pi/defaults/zh_cn/menu-main.yml");
+        }
+        if (stream == null) {
+            LOG.warn("missing default menu template for {}", lang);
+            return null;
+        }
+        try (InputStream input = stream) {
+            return new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException ex) {
+            LOG.error("failed to read default menu template", ex);
+            return null;
         }
     }
 

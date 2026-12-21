@@ -1,6 +1,7 @@
 package dev.pi.module.economy;
 
 import dev.pi.api.economy.EconomyService.CurrencyInfo;
+import dev.pi.api.message.MessageService;
 import dev.pi.api.module.ModuleConfig;
 
 import java.math.BigDecimal;
@@ -20,12 +21,12 @@ public record EconomySettings(
         long payMax
 ) {
 
-    public static EconomySettings from(ModuleConfig config) {
+    public static EconomySettings from(ModuleConfig config, MessageService messages) {
         return new EconomySettings(
                 config.getString("provider", "auto").toLowerCase(),
                 config.getBoolean("mirror_transactions", true),
                 config.getString("currency.id", "virtual"),
-                config.getString("currency.name", "金币"),
+                config.getString("currency.name", messages.get("defaults.currency.name")),
                 config.getString("currency.symbol", "G"),
                 clamp(config.getInt("currency.decimals", 2), 0, 6),
                 longValue(config, "starting_balance", 100L),

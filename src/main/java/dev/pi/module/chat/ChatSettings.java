@@ -1,5 +1,6 @@
 package dev.pi.module.chat;
 
+import dev.pi.api.message.MessageService;
 import dev.pi.api.module.ModuleConfig;
 
 import java.util.regex.Matcher;
@@ -18,17 +19,16 @@ public record ChatSettings(
 
     private static final Pattern DURATION = Pattern.compile("(\\d+)([smhd])");
 
-    public static ChatSettings from(ModuleConfig config) {
+    public static ChatSettings from(ModuleConfig config, MessageService messages) {
         return new ChatSettings(
                 config.getBoolean("format_enabled", true),
-                config.getString("format",
-                        "&7[%pi_player_world_name%] %prefix%%nickname%%suffix%&7: &f%message%"),
+                config.getString("format", messages.get("defaults.chat.format")),
                 config.getBoolean("nickname.enabled", true),
                 clamp(config.getInt("nickname.max_length", 16), 1, 32),
                 seconds(config.getString("mute.default_duration", "30m"), 1800),
                 config.getBoolean("private_message.enabled", true),
-                config.getString("join_message", "&e%player% 加入了服务器"),
-                config.getString("quit_message", "&e%player% 离开了服务器")
+                config.getString("join_message", messages.get("defaults.chat.join_message")),
+                config.getString("quit_message", messages.get("defaults.chat.quit_message"))
         );
     }
 

@@ -1,0 +1,28 @@
+# PI Suite tools
+motd:
+  enabled: true
+  line1: "&aWelcome to the server"
+  line2: "&7Please follow the rules"
+maintenance:
+  enabled: false
+  kick_message: "&cServer is under maintenance"
+invsee:
+  enabled: true
+  editable: false
+enderchest:
+  enabled: true
+  editable: false
+kits:
+  enabled: true
+  definitions:
+    starter:
+      permission: ""
+      auto_give: true
+      cooldown: 24h
+      items:
+        - "pi:menu_item 1"
+        - "minecraft:stone_sword 1"
+        - "minecraft:bread 16"
+leaderboards:
+  enabled: true
+  page_size: 10

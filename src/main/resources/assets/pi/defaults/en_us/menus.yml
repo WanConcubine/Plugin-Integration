@@ -1,0 +1,10 @@
+click_cooldown_ms: 250
+default_size: 27
+menu_item:
+  enabled: true
+  menu: main
+  material: minecraft:compass
+  name: "&aServer Menu"
+  lore:
+    - "&7Right-click to open the menu"
+  glow: true

@@ -1,0 +1,12 @@
+# PI Suite chat
+format_enabled: true
+format: "&7[%pi_player_world_name%] %prefix%%nickname%%suffix%&7: &f%message%"
+nickname:
+  enabled: true
+  max_length: 16
+mute:
+  default_duration: 30m
+private_message:
+  enabled: true
+join_message: "&e%player% joined the server"
+quit_message: "&e%player% left the server"

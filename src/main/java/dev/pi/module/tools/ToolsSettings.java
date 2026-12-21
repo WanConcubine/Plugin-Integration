@@ -1,5 +1,6 @@
 package dev.pi.module.tools;
 
+import dev.pi.api.message.MessageService;
 import dev.pi.api.module.ModuleConfig;
 import net.minecraft.resources.ResourceLocation;
 
@@ -29,13 +30,13 @@ public record ToolsSettings(
     private static final Pattern DURATION = Pattern.compile("(\\d+)([smhd])");
     public static final ResourceLocation MENU_ITEM_ID = ResourceLocation.fromNamespaceAndPath("pi", "menu_item");
 
-    public static ToolsSettings from(ModuleConfig config) {
+    public static ToolsSettings from(ModuleConfig config, MessageService messages) {
         return new ToolsSettings(
                 config.getBoolean("motd.enabled", true),
-                config.getString("motd.line1", "&a欢迎来到服务器"),
-                config.getString("motd.line2", "&7请遵守规则"),
+                config.getString("motd.line1", messages.get("defaults.tools.motd.line1")),
+                config.getString("motd.line2", messages.get("defaults.tools.motd.line2")),
                 config.getBoolean("maintenance.enabled", false),
-                config.getString("maintenance.kick_message", "&c服务器维护中"),
+                config.getString("maintenance.kick_message", messages.get("defaults.tools.maintenance.kick_message")),
                 config.getBoolean("invsee.enabled", true),
                 config.getBoolean("invsee.editable", false),
                 config.getBoolean("enderchest.enabled", true),

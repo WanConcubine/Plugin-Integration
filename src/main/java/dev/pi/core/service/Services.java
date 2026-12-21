@@ -60,7 +60,7 @@ public final class Services {
     private final CommandsImpl commandsImpl = new CommandsImpl();
     private final EventsImpl eventsImpl = new EventsImpl();
     private final SqliteStorage storageImpl = new SqliteStorage();
-    private final EconomyImpl economyImpl = new EconomyImpl();
+    private final EconomyImpl economyImpl = new EconomyImpl(messagesImpl);
     private final ClaimsImpl claimsImpl = new ClaimsImpl();
     private final MenuItemsImpl menuItemsImpl = new MenuItemsImpl();
 
@@ -295,9 +295,12 @@ public final class Services {
 
     private static final class EconomyImpl implements EconomyService, EconomyServiceRegistry {
 
-        private static final CurrencyInfo CURRENCY = new CurrencyInfo("virtual", "金币", "G", 2);
-
+        private final MessageService messages;
         private volatile EconomyService delegate;
+
+        private EconomyImpl(MessageService messages) {
+            this.messages = messages;
+        }
 
         @Override
         public void install(EconomyService service) {
@@ -326,7 +329,9 @@ public final class Services {
         @Override
         public CurrencyInfo currency() {
             EconomyService current = delegate;
-            return current == null ? CURRENCY : current.currency();
+            return current == null
+                    ? new CurrencyInfo("virtual", messages.get("defaults.currency.name"), "G", 2)
+                    : current.currency();
         }
 
         @Override

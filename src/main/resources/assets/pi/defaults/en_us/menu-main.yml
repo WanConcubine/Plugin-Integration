@@ -1,0 +1,35 @@
+id: main
+title: "&8Main Menu"
+size: 27
+items:
+  spawn:
+    slot: 11
+    material: minecraft:compass
+    name: "&aBack to Spawn"
+    lore:
+      - "&7Click to teleport"
+    actions:
+      - type: command
+        command: spawn
+  info:
+    slot: 13
+    material: minecraft:book
+    name: "&ePI Suite"
+    lore:
+      - "&7Hello, %pi_player_name%"
+    actions:
+      - type: message
+        message: "&aThis is a PI Suite menu example"
+  rtp:
+    slot: 15
+    material: minecraft:ender_pearl
+    name: "&bRandom Teleport"
+    actions:
+      - type: command
+        command: rtp
+  close:
+    slot: 22
+    material: minecraft:barrier
+    name: "&cClose"
+    actions:
+      - type: close

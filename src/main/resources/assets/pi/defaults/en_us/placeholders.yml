@@ -1,0 +1,10 @@
+cache_ticks: 1
+max_recursion: 8
+max_length: 256
+unknown: ""
+debug: false
+world_names: {}
+# Example dimension display name overrides (%pi_player_world_name%):
+# world_names:
+#   "minecraft:overworld": "Overworld"
+#   "pi:spike_test": "Test Dimension"

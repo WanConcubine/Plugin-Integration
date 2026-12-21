@@ -1,0 +1,10 @@
+cache_ticks: 1
+max_recursion: 8
+max_length: 256
+unknown: ""
+debug: false
+world_names: {}
+# 维度显示名覆盖示例（%pi_player_world_name%）：
+# world_names:
+#   "minecraft:overworld": "主世界"
+#   "pi:spike_test": "测试维度"

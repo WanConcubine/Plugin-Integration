@@ -1,0 +1,12 @@
+# PI Suite audit
+log:
+  blocks: true
+  containers: true
+  commands: true
+  sessions: false
+  economy: true
+lookup:
+  page_size: 10
+rollback:
+  batch_limit: 100
+retention_days: 30

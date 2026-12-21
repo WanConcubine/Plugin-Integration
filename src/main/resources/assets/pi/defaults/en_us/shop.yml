@@ -1,0 +1,22 @@
+# PI Suite shop (prices are in minor units; with decimals=2, 100 = 1.00)
+title: "&8Server Shop"
+size: 27
+items:
+  apple:
+    slot: 10
+    material: minecraft:apple
+    amount: 1
+    buy: 100
+    sell: 50
+  bread:
+    slot: 12
+    material: minecraft:bread
+    amount: 1
+    buy: 150
+    sell: 75
+  stone:
+    slot: 14
+    material: minecraft:stone
+    amount: 16
+    buy: 200
+    sell: 100

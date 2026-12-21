@@ -1,0 +1,6 @@
+# PI Suite worlds: per-world GameRules overrides only; world lifecycle is designed separately
+# Example:
+# rules:
+#   minecraft:the_nether:
+#     keepInventory: "false"
+rules: {}

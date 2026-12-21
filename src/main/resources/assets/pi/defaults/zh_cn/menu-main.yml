@@ -1,0 +1,35 @@
+id: main
+title: "&8主菜单"
+size: 27
+items:
+  spawn:
+    slot: 11
+    material: minecraft:compass
+    name: "&a回出生点"
+    lore:
+      - "&7点击传送"
+    actions:
+      - type: command
+        command: spawn
+  info:
+    slot: 13
+    material: minecraft:book
+    name: "&ePI Suite"
+    lore:
+      - "&7你好，%pi_player_name%"
+    actions:
+      - type: message
+        message: "&a这是 PI Suite 菜单示例"
+  rtp:
+    slot: 15
+    material: minecraft:ender_pearl
+    name: "&b随机传送"
+    actions:
+      - type: command
+        command: rtp
+  close:
+    slot: 22
+    material: minecraft:barrier
+    name: "&c关闭"
+    actions:
+      - type: close

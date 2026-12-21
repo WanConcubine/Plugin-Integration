@@ -1,0 +1,13 @@
+# PI Suite claims (claim_cost is in minor units; with decimals=2, 100 = 1.00)
+provider: auto
+max_claims: 9
+claim_cost: 0
+flags:
+  build: allow
+  break: allow
+  interact: allow
+  pvp: deny
+  explosion: deny
+  mob_griefing: deny
+  entry: allow
+  item_pickup: allow

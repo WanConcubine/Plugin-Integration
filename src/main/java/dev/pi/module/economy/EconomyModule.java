@@ -38,7 +38,7 @@ public final class EconomyModule implements PiModule {
     @Override
     public void onRegister(ModuleContext ctx) {
         this.ctx = ctx;
-        this.settings = EconomySettings.from(ctx.config());
+        this.settings = EconomySettings.from(ctx.config(), ctx.messages());
         this.store = new EconomyStore(ctx.storage().namespace("economy"), ctx.messages());
         this.service = new VirtualEconomyService(settings, store, ctx.messages());
         for (var command : EconomyCommands.build(this)) {
@@ -50,7 +50,7 @@ public final class EconomyModule implements PiModule {
     @Override
     public void onEnable(ModuleContext ctx) {
         this.ctx = ctx;
-        this.settings = EconomySettings.from(ctx.config());
+        this.settings = EconomySettings.from(ctx.config(), ctx.messages());
         this.store = new EconomyStore(ctx.storage().namespace("economy"), ctx.messages());
         this.service = new VirtualEconomyService(settings, store, ctx.messages());
         if (!settings.provider().equals("auto") && !settings.provider().equals("virtual")) {
@@ -75,7 +75,7 @@ public final class EconomyModule implements PiModule {
 
     @Override
     public void reloadConfig(ModuleContext ctx) {
-        EconomySettings newSettings = EconomySettings.from(ctx.config());
+        EconomySettings newSettings = EconomySettings.from(ctx.config(), ctx.messages());
         VirtualEconomyService old = service;
         VirtualEconomyService replacement = new VirtualEconomyService(newSettings, store, ctx.messages());
         replacement.setEnabled(true);

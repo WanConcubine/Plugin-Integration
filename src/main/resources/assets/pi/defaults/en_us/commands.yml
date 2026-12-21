@@ -1,0 +1,53 @@
+homes:
+  enabled: true
+  default_limit: 3
+  default_name: home
+  warmup: 0s
+  cooldown: 0s
+  cross_world: false
+warps:
+  enabled: true
+  warmup: 3s
+  cooldown: 10s
+  cross_world: true
+spawn:
+  enabled: true
+  warmup: 3s
+  cooldown: 10s
+tpa:
+  enabled: true
+  timeout: 60s
+  warmup: 3s
+  cooldown: 10s
+  cross_world: true
+back:
+  enabled: true
+  on_death: true
+  on_teleport: true
+rtp:
+  enabled: true
+  min_range: 100
+  max_range: 5000
+  attempts: 20
+  cooldown: 60s
+top:
+  enabled: true
+jump:
+  enabled: true
+utilities:
+  trash: true
+  hat: true
+  more: true
+  repair: true
+  workbench: true
+moderation:
+  fly: true
+  god: true
+  heal: true
+  feed: true
+  speed: true
+aliases:
+  mode: auto
+help:
+  override_vanilla: true
+  page_size: 8

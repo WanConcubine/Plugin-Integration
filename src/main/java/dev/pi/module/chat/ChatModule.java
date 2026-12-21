@@ -42,7 +42,7 @@ public final class ChatModule implements PiModule {
     @Override
     public void onRegister(ModuleContext ctx) {
         this.ctx = ctx;
-        this.settings = ChatSettings.from(ctx.config());
+        this.settings = ChatSettings.from(ctx.config(), ctx.messages());
         this.store = new ChatStore(ctx.storage().namespace("chat"));
         for (var command : ChatCommands.build(this)) {
             ctx.commands().register(this, command, Set.of());
@@ -53,7 +53,7 @@ public final class ChatModule implements PiModule {
     @Override
     public void onEnable(ModuleContext ctx) {
         this.ctx = ctx;
-        this.settings = ChatSettings.from(ctx.config());
+        this.settings = ChatSettings.from(ctx.config(), ctx.messages());
         this.store = new ChatStore(ctx.storage().namespace("chat"));
         try {
             store.init().join();
@@ -86,7 +86,7 @@ public final class ChatModule implements PiModule {
 
     @Override
     public void reloadConfig(ModuleContext ctx) {
-        this.settings = ChatSettings.from(ctx.config());
+        this.settings = ChatSettings.from(ctx.config(), ctx.messages());
         boolean tab = ctx.integrations().isLoaded("tab");
         this.formatEnabled = settings.formatEnabled() && !tab;
         ctx.logger().info("chat config reloaded (format={}, nickname={}, private={}, tab={})",

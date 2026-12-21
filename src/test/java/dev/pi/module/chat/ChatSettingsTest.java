@@ -1,6 +1,8 @@
 package dev.pi.module.chat;
 
+import dev.pi.core.message.MessageServiceImpl;
 import dev.pi.testing.TestConfig;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -10,10 +12,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ChatSettingsTest {
+    private static final MessageServiceImpl MESSAGES = new MessageServiceImpl(Path.of("build/test-lang"));
+
 
     @Test
     void defaultsAndClamps() {
-        ChatSettings defaults = ChatSettings.from(new TestConfig(Map.of()));
+        ChatSettings defaults = ChatSettings.from(new TestConfig(Map.of()), MESSAGES);
         assertTrue(defaults.formatEnabled());
         assertEquals(16, defaults.nicknameMaxLength());
         assertEquals(1800L, defaults.muteDefaultSeconds());
@@ -22,7 +26,7 @@ class ChatSettingsTest {
 
         ChatSettings clamped = ChatSettings.from(new TestConfig(Map.of(
                 "nickname", Map.of("max_length", 99),
-                "mute", Map.of("default_duration", "2h"))));
+                "mute", Map.of("default_duration", "2h"))), MESSAGES);
         assertEquals(32, clamped.nicknameMaxLength());
         assertEquals(7200L, clamped.muteDefaultSeconds());
     }
@@ -41,7 +45,7 @@ class ChatSettingsTest {
 
     @Test
     void formatDisabledViaConfig() {
-        ChatSettings settings = ChatSettings.from(new TestConfig(Map.of("format_enabled", false)));
+        ChatSettings settings = ChatSettings.from(new TestConfig(Map.of("format_enabled", false)), MESSAGES);
         assertFalse(settings.formatEnabled());
     }
 }

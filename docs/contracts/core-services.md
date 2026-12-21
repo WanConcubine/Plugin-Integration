@@ -280,7 +280,8 @@ public interface MessageService {
 - 内置语言包位于 jar：`assets/pi/lang/zh_cn.yml`、`assets/pi/lang/en_us.yml`（扁平 key/value YAML）。
 - 可选覆盖文件：`config/pi/lang/<lang>.yml`（只覆盖出现的 key）；`/pi reload` 重新读取语言配置与覆盖文件。
 - 语言由 `modules.yml` 的 `language` 决定；未知语言 WARN 并回退 `en_us`；缺失 key 顺序：当前语言 -> `zh_cn`（en_us 缺失时）-> key 本身。
-- 当前已迁移：core `/pi status|modules|reload`、`/help` 全部条目与分页文案、commands/chat/economy/shop/claims/tools/menus/audit/worlds/placeholders 的所有运行时提示与报错、维度显示名（`dimension.*`）。`ConfigService` 生成的默认配置文件模板与示例菜单/商店内容仍为固定中文数据（非运行时 UI）；切换语言不会改写已生成配置文件。
+- 当前已迁移：core `/pi status|modules|reload`、`/help` 全部条目与分页文案、commands/chat/economy/shop/claims/tools/menus/audit/worlds/placeholders 的所有运行时提示与报错、维度显示名（`dimension.*`），以及设置缺省值与默认配置模板（`defaults.*`）。
+- 默认配置文件模板与示例菜单/商店位于 `assets/pi/defaults/<lang>/`（zh_cn / en_us），首次启动按 `language` 选择；已生成文件不会被改写。
 - 模块通过 `ModuleContext.messages()` 获取；不自行读取语言文件。
 - 维度可读名优先 `placeholders.yml` 的 `world_names` 覆盖，其次语言包 `dimension.<namespace>.<path>`（如 `dimension.minecraft.overworld`），最后回退美化路径（`_` 转空格，非 `minecraft` 命名空间带前缀）。
 
