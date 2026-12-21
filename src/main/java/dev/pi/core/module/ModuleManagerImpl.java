@@ -69,6 +69,7 @@ public final class ModuleManagerImpl implements ModuleManager {
     public void onServerStarted(MinecraftServer server) {
         this.server = server;
         services.bindServer(server);
+        services.configurePermissions(config.permissionsConfig());
 
         for (Entry entry : entries.values()) {
             if (entry.state == ModuleState.FAILED) {
@@ -148,6 +149,7 @@ public final class ModuleManagerImpl implements ModuleManager {
     @Override
     public void reload() {
         config.reload();
+        services.configurePermissions(config.permissionsConfig());
         for (Entry entry : entries.values()) {
             entry.mode = config.mode(entry.module.id(), ModuleMode.AUTO);
             entry.config = config.moduleConfig(entry.module.id());

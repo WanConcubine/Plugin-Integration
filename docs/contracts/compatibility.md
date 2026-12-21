@@ -24,7 +24,7 @@
 
 | 模组 | 许可证 | 交互 | 验证状态 |
 |---|---|---|---|
-| LuckPerms（NeoForge） | MIT | 权限、前缀、后缀 | 计划 |
+| LuckPerms（NeoForge） | MIT | 权限、前缀、后缀 | 已实现桥接（待实机验证） |
 | Open Parties and Claims | LGPL-3.0 | 圈地只读 | 计划 |
 | Lightman's Currency | Apache-2.0 | 经济适配 | 计划 |
 | Impactor | MIT | 经济 API | 计划 |

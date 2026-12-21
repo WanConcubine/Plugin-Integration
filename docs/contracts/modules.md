@@ -250,7 +250,7 @@ conditions:
 
 ```yaml
 format_enabled: true
-format: "&7[%pi_player_world%] &f%nickname%&7: &f%message%"
+format: "&7[%pi_player_world%] %prefix%%nickname%%suffix%&7: &f%message%"
 nickname:
   enabled: true
   max_length: 16
@@ -260,6 +260,26 @@ private_message:
   enabled: true
 join_message: "&e%player% 加入了服务器"
 quit_message: "&e%player% 离开了服务器"
+```
+
+前缀 / 后缀 / 称号由 `permissions.yml` 提供（见 [core-services.md](core-services.md) 与 [integrations.md](integrations.md)）：
+
+```yaml
+provider: auto              # auto | luckperms | vanilla
+fallback_builtin: true
+groups:
+  op:
+    priority: 100
+    op_level: 2
+    permission: ""
+    prefix: "&c[OP] "       # 末尾颜色延续到玩家名：OP 红名
+    suffix: ""
+  player:
+    priority: 0
+    op_level: 0
+    permission: ""
+    prefix: "&a"            # 普通玩家绿名
+    suffix: ""
 ```
 
 **命令**
@@ -284,7 +304,7 @@ quit_message: "&e%player% 离开了服务器"
 
 - 已实现：公共聊天格式（`%prefix%` / `%suffix%` / `%nickname%` / `%message%` + placeholders）、`PiChatFormatEvent`、昵称 `/nick`（持久化，支持清除）、禁言 `/pi chat mute|unmute`（持久化、默认时长、永久、过期清理）、`/reply` + 原版 `/msg` 回复追踪、进服/退服消息、TAB 存在时 `format=off`。
 - 禁言同时作用于公共聊天、`/me` 与 `/msg` / `/tell` / `/w`（通过 `CommandEvent` 拦截）；`/msg` 本身保持原版，不重复注册。
-- 前缀/后缀通过 `PermissionService` 读取，当前 vanilla 提供者返回空；接 LuckPerms 后自动生效。
+- 前缀/后缀通过 `PermissionService` 读取；2026-12-21 起由 `permissions.yml` 内置显示组（OP 红名/普通绿名/称号）或 LuckPerms 提供，缺失 LuckPerms 时内置组仍生效。
 - 2026-12-20：昵称 / 禁言写回改为 `AsyncWrites` 异步落盘（内存先记、失败重试 3 次并记 ERROR）；登出清理回状态。
 - 已由服务端 / RCON 验证：`/pi chat mute|unmute`、默认时长、永久、过期清理、重启后禁言保留、模块热启停、原版 `/msg` 未被覆盖、`chat.yml` 生成。
 - 待客户端冒烟：聊天格式与颜色、昵称显示、欢迎/退服消息、禁言玩家被拦截、`/reply` 互通、`%pi:economy_balance%` 等占位符注入。

@@ -18,6 +18,7 @@ class ChatSettingsTest {
         assertEquals(16, defaults.nicknameMaxLength());
         assertEquals(1800L, defaults.muteDefaultSeconds());
         assertTrue(defaults.privateMessageEnabled());
+        assertTrue(defaults.format().contains("%prefix%%nickname%%suffix%"));
 
         ChatSettings clamped = ChatSettings.from(new TestConfig(Map.of(
                 "nickname", Map.of("max_length", 99),

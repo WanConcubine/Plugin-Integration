@@ -74,6 +74,14 @@ public interface PermissionService {
 - 实现可以缓存；缓存失效由提供者事件驱动。
 - 不得在查询中执行阻塞 I/O。
 
+实现（2026-12-21）：
+
+- 配置文件 `permissions.yml`：`provider: auto|luckperms|vanilla`、`fallback_builtin`、`groups`（priority / op_level / permission / prefix / suffix）；按 priority 从高到低取第一个满足的组。
+- 默认内置组：`op`（`&c[OP] `，OP 等级 ≥2 红名）与 `player`（`&a`，普通玩家绿名）；`prefix` 末尾颜色码延续到聊天格式中的玩家名，`suffix` 可用于称号。
+- LuckPerms 存在且 `provider != vanilla`：通过反射延迟加载 `dev.pi.integration.luckperms.LuckPermsAdapter`；`has` 使用 LuckPerms 判决（`UNDEFINED` 回退 OP）；`prefix/suffix` 优先 LuckPerms 元数据，空值时按 `fallback_builtin` 回退内置组。
+- 无 LuckPerms 时 `providerId = vanilla`，`has` 回退 OP 等级 2+；内置组仍生效（聊天颜色/称号不依赖 LuckPerms）。
+- `/pi reload` 重新读取 `permissions.yml` 并重试 LuckPerms 适配器。
+
 ## 3. EconomyService
 
 ```java

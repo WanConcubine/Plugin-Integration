@@ -9,6 +9,7 @@
 ```
 config/pi/
 ├── modules.yml            # 主配置：模块模式、命令别名、语言
+├── permissions.yml        # 权限提供者与内置显示组（前缀/后缀/称号）
 ├── audit.yml
 ├── placeholders.yml
 ├── menus.yml

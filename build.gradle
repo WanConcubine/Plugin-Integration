@@ -30,6 +30,7 @@ dependencies {
     // 直接用本地 jar，避免离线解析 POM 传递依赖；运行时由 shade 解包进 mod 输出。
     compileOnly files("${rootDir}/gradle/local-repo/org/yaml/snakeyaml/2.3/snakeyaml-2.3.jar")
     compileOnly files("${rootDir}/gradle/local-repo/org/xerial/sqlite-jdbc/3.54.1.0/sqlite-jdbc-3.54.1.0.jar")
+    compileOnly files("${rootDir}/gradle/local-repo/luckperms/api-5.4.jar")
     shade files("${rootDir}/gradle/local-repo/org/yaml/snakeyaml/2.3/snakeyaml-2.3.jar")
     shade files("${rootDir}/gradle/local-repo/org/xerial/sqlite-jdbc/3.54.1.0/sqlite-jdbc-3.54.1.0.jar")
 

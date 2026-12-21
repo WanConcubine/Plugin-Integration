@@ -45,4 +45,5 @@
 - 2026-12-20：tools 礼包一次性领取与冷却写入改为异步落盘（失败重试 3 次并记 ERROR），登录/命令主线程不再 `.join()` 等待 SQLite。
 - 2026-12-20：代码审查清理：菜单物品支持右键实体；菜单默认值收敛到 `MenuTriggerSettings`；保留菜单 id `item` 校验；登出清理 menus/shop 点击冷却、chat reply、commands AFK/TPA 状态；抽取 auto_give 发放 helper。
 - 2026-12-20：架构收尾：`MenuItemService` 解耦 tools→menus；`Scheduler` owner 追踪 + 禁用自动 `cancelAll` + 任务异常日志；统一 `SchemaMigrations` 迁移器（tools schema v2）；`AsyncWrites` 共享重试写回，chat/claims/commands/economy 非事务写改异步；新增离线 JUnit 5 测试（settings 解析、迁移器、AsyncWrites 重试）。
+- 2026-12-21：权限与显示组：新增 `permissions.yml`（`provider`、`fallback_builtin`、`groups`：priority/op_level/permission/prefix/suffix）；默认 OP 红名（`&c[OP] `）、普通玩家绿名（`&a`），suffix 可做称号；`chat.yml` 默认格式接入 `%prefix%%nickname%%suffix%`；新增 LuckPerms 5.4 桥接适配器（反射延迟加载、`compileOnly` 本地 jar、无 LuckPerms 时回退内置组/OP）；`/pi reload` 重建权限配置。
 - 当前：骨架 + audit v1 + placeholders v1 + commands v1 + menus v1 + economy v1 + chat v1 + tools v1 + claims v1 + worlds 规则层 v1 完成；`/help` 接管；下一步客户端冒烟与 worlds 生命周期路线评估。

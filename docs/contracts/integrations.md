@@ -35,6 +35,15 @@
 - LuckPerms 不可用时：回退 NeoForge 权限处理 / OP；`providerId = "vanilla"`。
 - 版本范围：以 5.4.x 为基线，运行时记录版本；未知版本 WARN 但尝试使用。
 
+**v1 状态（2026-12-21）**
+
+- 已实现 `dev.pi.integration.luckperms.LuckPermsAdapter`（API 5.4，`compileOnly` 本地 jar）：`PlayerAdapter<ServerPlayer>` 读取 `CachedPermissionData` 与 `CachedMetaData`。
+- 仅在 `ModList.isLoaded("luckperms")` 且 `permissions.yml` 的 `provider != vanilla` 时通过反射加载适配器；缺失/初始化失败回退内置显示组与 OP，记一次 WARN。
+- `has`：LuckPerms `TRUE/FALSE` 为准，`UNDEFINED` 回退 OP 2+；API 异常按未定义回退。
+- `prefix/suffix`：LuckPerms 非空值优先；空值按 `fallback_builtin` 回退 `permissions.yml` 内置显示组（OP 红名/普通绿名/称号）。
+- 未在真实 LuckPerms 模组环境实机验证（当前 dev 服未安装 LuckPerms）；反射路径与回退逻辑有待外部环境验证。
+- 缓存更新：当前直接读取 LuckPerms 的 `CachedData`（LuckPerms 自身维护缓存），未额外监听事件；`/pi reload` 重新解析配置并重建适配器。
+
 ## 4. Open Parties and Claims
 
 - **v1 状态（2026-12-05）**：OPAC / FTB Chunks 只读适配器尚未实现。`auto` 下检测到外部圈地时 claims 模块 `STANDBY`，避免双重保护；显式 `provider: internal` 仍使用内部圈地。

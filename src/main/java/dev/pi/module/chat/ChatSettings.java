@@ -22,7 +22,7 @@ public record ChatSettings(
         return new ChatSettings(
                 config.getBoolean("format_enabled", true),
                 config.getString("format",
-                        "&7[%pi_player_world%] &f%nickname%&7: &f%message%"),
+                        "&7[%pi_player_world%] %prefix%%nickname%%suffix%&7: &f%message%"),
                 config.getBoolean("nickname.enabled", true),
                 clamp(config.getInt("nickname.max_length", 16), 1, 32),
                 seconds(config.getString("mute.default_duration", "30m"), 1800),

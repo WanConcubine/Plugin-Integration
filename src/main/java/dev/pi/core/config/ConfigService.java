@@ -27,6 +27,7 @@ public final class ConfigService {
 
     private final Path directory;
     private final Path modulesFile;
+    private final Path permissionsFile;
     private final PiLogger logger;
     private final Yaml yaml = new Yaml(new SafeConstructor(new LoaderOptions()));
     private final Map<String, ModuleMode> modes = new LinkedHashMap<>();
@@ -38,6 +39,7 @@ public final class ConfigService {
     public ConfigService(Path directory, PiLogger logger) {
         this.directory = directory;
         this.modulesFile = directory.resolve("modules.yml");
+        this.permissionsFile = directory.resolve("permissions.yml");
         this.logger = logger;
         try {
             Files.createDirectories(directory);
@@ -70,6 +72,10 @@ public final class ConfigService {
             Map<String, Object> root = loadMap(file);
             return new YamlModuleConfig(root);
         });
+    }
+
+    public ModuleConfig permissionsConfig() {
+        return new YamlModuleConfig(loadMap(permissionsFile));
     }
 
     public boolean debug() {
@@ -249,7 +255,7 @@ public final class ConfigService {
         writeIfMissing("chat.yml", """
                 # PI Suite chat
                 format_enabled: true
-                format: "&7[%pi_player_world%] &f%nickname%&7: &f%message%"
+                format: "&7[%pi_player_world%] %prefix%%nickname%%suffix%&7: &f%message%"
                 nickname:
                   enabled: true
                   max_length: 16
@@ -259,6 +265,33 @@ public final class ConfigService {
                   enabled: true
                 join_message: "&e%player% 加入了服务器"
                 quit_message: "&e%player% 离开了服务器"
+                """);
+        writeIfMissing("permissions.yml", """
+                # PI Suite 权限与显示组（前缀 / 后缀 / 称号）
+                provider: auto        # auto | luckperms | vanilla
+                fallback_builtin: true # LuckPerms 前缀/后缀为空时回退内置显示组
+                # 按 priority 从高到低取第一个满足的组；op_level 表示所需 OP 等级
+                # prefix 末尾的颜色码会延续到玩家名，例如 &c[OP]  让名字变红
+                groups:
+                  op:
+                    priority: 100
+                    op_level: 2
+                    permission: ""
+                    prefix: "&c[OP] "
+                    suffix: ""
+                  player:
+                    priority: 0
+                    op_level: 0
+                    permission: ""
+                    prefix: "&a"
+                    suffix: ""
+                # 称号示例：
+                #  vip:
+                #    priority: 50
+                #    op_level: 0
+                #    permission: pi.title.vip
+                #    prefix: "&6[VIP] "
+                #    suffix: " &7[尊贵]"
                 """);
         writeIfMissing("claims.yml", """
                 # PI Suite claims（claim_cost 为最小单位；decimals=2 时 100 = 1.00）

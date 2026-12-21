@@ -11,10 +11,13 @@ import dev.pi.api.event.EventRegistrar;
 import dev.pi.api.integration.IntegrationRegistry;
 import dev.pi.api.menu.MenuItemService;
 import dev.pi.api.menu.MenuItemServiceRegistry;
+import dev.pi.api.module.ModuleConfig;
 import dev.pi.api.permission.PermissionService;
 import dev.pi.api.placeholder.PlaceholderService;
 import dev.pi.api.schedule.Scheduler;
 import dev.pi.api.storage.Storage;
+import dev.pi.core.permission.ExternalPermissionBridge;
+import dev.pi.core.permission.PermissionSettings;
 import dev.pi.core.storage.SqliteStorage;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
@@ -74,6 +77,10 @@ public final class Services {
         placeholdersImpl.server = server;
         schedulerImpl.server = server;
         storageImpl.bindServer(server);
+    }
+
+    public void configurePermissions(ModuleConfig config) {
+        permissionsImpl.configure(config);
     }
 
     public void shutdown() {
@@ -138,7 +145,53 @@ public final class Services {
 
     private static final class PermissionsImpl implements PermissionService {
 
-        private MinecraftServer server;
+        private static final Logger LOG = LoggerFactory.getLogger("pi.permissions");
+
+        private volatile MinecraftServer server;
+        private volatile PermissionSettings settings = PermissionSettings.defaults();
+        private volatile ExternalPermissionBridge external;
+        private volatile boolean configured;
+
+        void configure(ModuleConfig config) {
+            PermissionSettings parsed = PermissionSettings.from(config);
+            this.settings = parsed;
+            ExternalPermissionBridge bridge = null;
+            if (!"vanilla".equals(parsed.provider())) {
+                if (ModList.get().isLoaded("luckperms")) {
+                    bridge = loadLuckPerms();
+                } else if ("luckperms".equals(parsed.provider())) {
+                    LOG.warn("permission provider 'luckperms' requested but mod is not loaded; using builtin groups");
+                }
+            }
+            this.external = bridge;
+            this.configured = true;
+            if (bridge != null) {
+                LOG.info("permissions provider: luckperms {}",
+                        bridge.version().isBlank() ? "(unknown version)" : bridge.version());
+            } else {
+                LOG.info("permissions provider: vanilla (builtin groups={})", parsed.groups().size());
+            }
+        }
+
+        private ExternalPermissionBridge loadLuckPerms() {
+            try {
+                Class<?> type = Class.forName("dev.pi.integration.luckperms.LuckPermsAdapter");
+                Object instance = type.getDeclaredConstructor().newInstance();
+                if (instance instanceof ExternalPermissionBridge bridge && bridge.available()) {
+                    return bridge;
+                }
+            } catch (Throwable ex) {
+                LOG.warn("LuckPerms adapter unavailable, falling back to builtin groups: {}", ex.toString());
+            }
+            return null;
+        }
+
+        private void ensureConfigured() {
+            if (!configured) {
+                configured = true;
+                LOG.info("permissions provider: vanilla (builtin groups={})", settings.groups().size());
+            }
+        }
 
         @Override
         public boolean isAvailable() {
@@ -147,32 +200,85 @@ public final class Services {
 
         @Override
         public String providerId() {
-            return "vanilla";
+            ExternalPermissionBridge bridge = external;
+            return bridge != null && bridge.available() ? bridge.providerId() : "vanilla";
         }
 
         @Override
         public boolean has(UUID player, String node) {
+            ensureConfigured();
             ServerPlayer online = online(player);
-            return online != null && online.hasPermissions(2);
+            return online != null && hasDirect(online, node);
+        }
+
+        private boolean hasDirect(ServerPlayer player, String node) {
+            ExternalPermissionBridge bridge = external;
+            if (bridge != null && bridge.available()) {
+                Boolean decision = bridge.has(player, node);
+                if (decision != null) {
+                    return decision;
+                }
+            }
+            return player.hasPermissions(2);
         }
 
         @Override
         public String prefix(UUID player) {
-            return "";
+            ensureConfigured();
+            ServerPlayer online = online(player);
+            if (online == null) {
+                return "";
+            }
+            PermissionSettings current = settings;
+            ExternalPermissionBridge bridge = external;
+            if (bridge != null && bridge.available()) {
+                String value = bridge.prefix(online);
+                if (value != null && !value.isEmpty()) {
+                    return value;
+                }
+                if (!current.fallbackBuiltin()) {
+                    return value == null ? "" : value;
+                }
+            }
+            return builtinValue(online, current, true);
         }
 
         @Override
         public String suffix(UUID player) {
-            return "";
+            ensureConfigured();
+            ServerPlayer online = online(player);
+            if (online == null) {
+                return "";
+            }
+            PermissionSettings current = settings;
+            ExternalPermissionBridge bridge = external;
+            if (bridge != null && bridge.available()) {
+                String value = bridge.suffix(online);
+                if (value != null && !value.isEmpty()) {
+                    return value;
+                }
+                if (!current.fallbackBuiltin()) {
+                    return value == null ? "" : value;
+                }
+            }
+            return builtinValue(online, current, false);
+        }
+
+        private String builtinValue(ServerPlayer player, PermissionSettings current, boolean prefix) {
+            return current.match(opLevel(player.getUUID()), node -> hasDirect(player, node))
+                    .map(group -> prefix ? group.prefix() : group.suffix())
+                    .orElse("");
         }
 
         @Override
         public int opLevel(UUID player) {
-            return has(player, "pi.op") ? 2 : 0;
+            ServerPlayer online = online(player);
+            return online != null && online.hasPermissions(2) ? 2 : 0;
         }
 
         private ServerPlayer online(UUID player) {
-            return server == null ? null : server.getPlayerList().getPlayer(player);
+            MinecraftServer current = server;
+            return current == null ? null : current.getPlayerList().getPlayer(player);
         }
     }
 
