@@ -180,6 +180,11 @@ public final class ConfigService {
                 max_length: 256
                 unknown: ""
                 debug: false
+                world_names: {}
+                # 维度显示名覆盖示例（%pi_player_world_name%）：
+                # world_names:
+                #   "minecraft:overworld": "主世界"
+                #   "pi:spike_test": "测试维度"
                 """);
         writeIfMissing("commands.yml", """
                 homes:
@@ -255,7 +260,7 @@ public final class ConfigService {
         writeIfMissing("chat.yml", """
                 # PI Suite chat
                 format_enabled: true
-                format: "&7[%pi_player_world%] %prefix%%nickname%%suffix%&7: &f%message%"
+                format: "&7[%pi_player_world_name%] %prefix%%nickname%%suffix%&7: &f%message%"
                 nickname:
                   enabled: true
                   max_length: 16

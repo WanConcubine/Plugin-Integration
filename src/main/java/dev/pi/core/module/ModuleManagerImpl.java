@@ -69,6 +69,7 @@ public final class ModuleManagerImpl implements ModuleManager {
     public void onServerStarted(MinecraftServer server) {
         this.server = server;
         services.bindServer(server);
+        services.configureMessages(config.language());
         services.configurePermissions(config.permissionsConfig());
 
         for (Entry entry : entries.values()) {
@@ -149,6 +150,7 @@ public final class ModuleManagerImpl implements ModuleManager {
     @Override
     public void reload() {
         config.reload();
+        services.configureMessages(config.language());
         services.configurePermissions(config.permissionsConfig());
         for (Entry entry : entries.values()) {
             entry.mode = config.mode(entry.module.id(), ModuleMode.AUTO);
@@ -399,6 +401,11 @@ public final class ModuleManagerImpl implements ModuleManager {
         @Override
         public dev.pi.api.menu.MenuItemService menuItems() {
             return services.menuItems;
+        }
+
+        @Override
+        public dev.pi.api.message.MessageService messages() {
+            return services.messages;
         }
 
         @Override

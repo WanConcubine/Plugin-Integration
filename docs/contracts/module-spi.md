@@ -103,6 +103,7 @@ public interface ModuleContext {
     PlaceholderService placeholders();
     ClaimProvider claims();          // 始终非空；isAvailable() 判断
     MenuItemService menuItems();     // 始终非空；isAvailable() 判断（菜单物品由 menus 提供）
+    MessageService messages();       // 始终非空；语言包与热重载由 core 管理
     Storage storage();
 
     Scheduler scheduler();

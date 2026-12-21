@@ -10,6 +10,7 @@
 config/pi/
 ├── modules.yml            # 主配置：模块模式、命令别名、语言
 ├── permissions.yml        # 权限提供者与内置显示组（前缀/后缀/称号）
+├── lang/                  # 可选语言覆盖：<lang>.yml（如 zh_cn.yml / en_us.yml）
 ├── audit.yml
 ├── placeholders.yml
 ├── menus.yml

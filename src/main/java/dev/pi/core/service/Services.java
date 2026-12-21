@@ -11,19 +11,23 @@ import dev.pi.api.event.EventRegistrar;
 import dev.pi.api.integration.IntegrationRegistry;
 import dev.pi.api.menu.MenuItemService;
 import dev.pi.api.menu.MenuItemServiceRegistry;
+import dev.pi.api.message.MessageService;
 import dev.pi.api.module.ModuleConfig;
 import dev.pi.api.permission.PermissionService;
 import dev.pi.api.placeholder.PlaceholderService;
 import dev.pi.api.schedule.Scheduler;
 import dev.pi.api.storage.Storage;
+import dev.pi.core.message.MessageServiceImpl;
 import dev.pi.core.permission.ExternalPermissionBridge;
 import dev.pi.core.permission.PermissionSettings;
+import dev.pi.core.placeholders.WorldNames;
 import dev.pi.core.storage.SqliteStorage;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,7 +53,9 @@ import java.util.regex.Pattern;
 public final class Services {
 
     private final PermissionsImpl permissionsImpl = new PermissionsImpl();
-    private final PlaceholdersImpl placeholdersImpl = new PlaceholdersImpl();
+    private final MessageServiceImpl messagesImpl = new MessageServiceImpl(
+            FMLPaths.CONFIGDIR.get().resolve("pi").resolve("lang"));
+    private final PlaceholdersImpl placeholdersImpl = new PlaceholdersImpl(messagesImpl);
     private final SchedulerImpl schedulerImpl = new SchedulerImpl();
     private final CommandsImpl commandsImpl = new CommandsImpl();
     private final EventsImpl eventsImpl = new EventsImpl();
@@ -59,6 +65,7 @@ public final class Services {
     private final MenuItemsImpl menuItemsImpl = new MenuItemsImpl();
 
     public final PermissionService permissions = permissionsImpl;
+    public final MessageService messages = messagesImpl;
     public final EconomyService economy = economyImpl;
     public final EconomyServiceRegistry economyRegistry = economyImpl;
     public final PlaceholderService placeholders = placeholdersImpl;
@@ -81,6 +88,10 @@ public final class Services {
 
     public void configurePermissions(ModuleConfig config) {
         permissionsImpl.configure(config);
+    }
+
+    public void configureMessages(String language) {
+        messagesImpl.configure(language);
     }
 
     public void shutdown() {
@@ -357,15 +368,20 @@ public final class Services {
 
         private static final Pattern PATTERN = Pattern.compile("%([a-z0-9]+)_([a-z0-9_]+)%");
         private static final List<String> BUILTIN_KEYS = List.of(
-                "pi:player_name", "pi:player_uuid", "pi:player_world",
+                "pi:player_name", "pi:player_uuid", "pi:player_world", "pi:player_world_name",
                 "pi:player_x", "pi:player_y", "pi:player_z",
                 "pi:server_online", "pi:server_max"
         );
 
+        private final MessageService messageService;
         private final Map<String, Registration> registrations = new HashMap<>();
         private final Map<String, CachedValue> cache = new ConcurrentHashMap<>();
         private volatile PlaceholderSettings settings = new PlaceholderSettings(1, 8, 256, "");
         private MinecraftServer server;
+
+        private PlaceholdersImpl(MessageService messageService) {
+            this.messageService = messageService;
+        }
 
         private record Registration(String namespace, String key, PlaceholderProvider provider, Object owner) {
         }
@@ -485,6 +501,13 @@ public final class Services {
                 case "player_world" -> player != null
                         ? player.level().dimension().location().toString()
                         : (context.world() == null ? settings.unknown() : context.world());
+                case "player_world_name" -> {
+                    String world = player != null
+                            ? player.level().dimension().location().toString()
+                            : context.world();
+                    yield world == null ? settings.unknown()
+                            : WorldNames.displayName(world, settings.worldNames(), messageService);
+                }
                 case "player_x" -> player != null ? String.valueOf(player.blockPosition().getX()) : settings.unknown();
                 case "player_y" -> player != null ? String.valueOf(player.blockPosition().getY()) : settings.unknown();
                 case "player_z" -> player != null ? String.valueOf(player.blockPosition().getZ()) : settings.unknown();

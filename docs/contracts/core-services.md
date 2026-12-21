@@ -186,7 +186,8 @@ public record PlaceholderSettings(int cacheTicks, int maxRecursion, int maxLengt
 |---|---|
 | `%pi_player_name%` | 玩家名 |
 | `%pi_player_uuid%` | UUID |
-| `%pi_player_world%` | 维度 id |
+| `%pi_player_world%` | 维度 id（如 `minecraft:overworld`，机器用途） |
+| `%pi_player_world_name%` | 维度可读名：`world_names` 覆盖 > 语言包 `dimension.<ns>.<path>` > 美化路径回退 |
 | `%pi_player_x/y/z%` | 坐标（整数） |
 | `%pi_server_online%` | 在线人数 |
 | `%pi_server_max%` | 最大人数 |
@@ -257,6 +258,31 @@ public interface MenuItemService {
 - 由 menus 模块在启用时安装、禁用时卸载；其它模块（如 tools 礼包）只依赖本接口，不直接引用 `MenusModule`。
 - 主线程调用；返回当前配置生成的菜单物品（带 `custom_data.pi_menu_item` 标记）。
 - 不可用或 `menu_item.enabled=false` 时 `isAvailable()==false`，`createMenuStack` 返回空物品。
+
+## 5.2 MessageService（i18n 骨架）
+
+```java
+package dev.pi.api.message;
+
+public interface MessageService {
+
+    String get(String key, Object... args);          // {} 顺序占位符
+    default String getColored(String key, Object... args); // & -> §
+    boolean has(String key);
+    String language();
+    Collection<String> languages();
+    void reload();
+}
+```
+
+契约（2026-12-21 骨架）：
+
+- 内置语言包位于 jar：`assets/pi/lang/zh_cn.yml`、`assets/pi/lang/en_us.yml`（扁平 key/value YAML）。
+- 可选覆盖文件：`config/pi/lang/<lang>.yml`（只覆盖出现的 key）；`/pi reload` 重新读取语言配置与覆盖文件。
+- 语言由 `modules.yml` 的 `language` 决定；未知语言 WARN 并回退 `en_us`；缺失 key 顺序：当前语言 -> `zh_cn`（en_us 缺失时）-> key 本身。
+- 当前已迁移：core `/pi status|modules|reload` 文案、维度显示名（`dimension.*`）；其余模块文案后续逐模块迁移。
+- 模块通过 `ModuleContext.messages()` 获取；不自行读取语言文件。
+- 维度可读名优先 `placeholders.yml` 的 `world_names` 覆盖，其次语言包 `dimension.<namespace>.<path>`（如 `dimension.minecraft.overworld`），最后回退美化路径（`_` 转空格，非 `minecraft` 命名空间带前缀）。
 
 ## 6. Storage
 

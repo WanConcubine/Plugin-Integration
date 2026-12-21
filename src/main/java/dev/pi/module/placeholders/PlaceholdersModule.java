@@ -5,6 +5,8 @@ import dev.pi.api.module.PiModule;
 import dev.pi.api.placeholder.PlaceholderService.PlaceholderSettings;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class PlaceholdersModule implements PiModule {
 
@@ -39,11 +41,21 @@ public final class PlaceholdersModule implements PiModule {
     }
 
     private PlaceholderSettings apply(ModuleContext ctx) {
+        Map<String, String> worldNames = new LinkedHashMap<>();
+        if (ctx.config().raw().get("world_names") instanceof Map<?, ?> raw) {
+            for (Map.Entry<?, ?> entry : raw.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    worldNames.put(String.valueOf(entry.getKey()).toLowerCase(),
+                            String.valueOf(entry.getValue()));
+                }
+            }
+        }
         PlaceholderSettings settings = new PlaceholderSettings(
                 ctx.config().getInt("cache_ticks", 1),
                 ctx.config().getInt("max_recursion", 8),
                 ctx.config().getInt("max_length", 256),
-                ctx.config().getString("unknown", "")
+                ctx.config().getString("unknown", ""),
+                worldNames
         );
         ctx.placeholders().unregisterAll(this);
         ctx.placeholders().configure(settings);

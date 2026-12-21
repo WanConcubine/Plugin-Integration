@@ -36,6 +36,7 @@ dependencies {
 
     // JUnit 5 本地 jar，保持离线可测。
     testImplementation files(
+            "${rootDir}/gradle/local-repo/org/yaml/snakeyaml/2.3/snakeyaml-2.3.jar",
             "${rootDir}/gradle/local-repo/junit/junit-jupiter-api-5.10.2.jar",
             "${rootDir}/gradle/local-repo/junit/junit-jupiter-engine-5.10.2.jar",
             "${rootDir}/gradle/local-repo/junit/junit-platform-commons-1.10.2.jar",

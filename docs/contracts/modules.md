@@ -100,6 +100,10 @@ max_recursion: 8
 max_length: 256
 unknown: ""
 debug: false
+world_names: {}          # 可选：维度可读名覆盖（%pi_player_world_name%）
+# world_names:
+#   "minecraft:overworld": "主世界"
+#   "pi:spike_test": "测试维度"
 ```
 
 **命令**
@@ -110,6 +114,7 @@ debug: false
 **实现状态（2026-12-05）**
 
 - 已实现：玩家/服务器内置占位符；`pi:economy_balance`（economy 可用时）；`pi:claims_count`（claims 可用时）；缓存、递归、长度、unknown 配置；`/pi placeholders list` / `parse`；模块注册/注销；`reloadConfig` 现场重载。
+- 2026-12-21：新增 `%pi_player_world_name%`（维度可读名：主世界/下界/末地，自定义维度美化路径，`world_names` 可覆盖）；`%pi_player_world%` 仍返回维度 id。
 - 未实现：TAB 占位符桥接。
 
 **依赖 / 待机**
@@ -250,7 +255,7 @@ conditions:
 
 ```yaml
 format_enabled: true
-format: "&7[%pi_player_world%] %prefix%%nickname%%suffix%&7: &f%message%"
+format: "&7[%pi_player_world_name%] %prefix%%nickname%%suffix%&7: &f%message%"
 nickname:
   enabled: true
   max_length: 16

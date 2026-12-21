@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.pi.api.PiException;
+import dev.pi.api.message.MessageService;
 import dev.pi.api.module.ModuleManager;
 import dev.pi.api.module.ModuleMode;
 import dev.pi.api.module.ModuleStatus;
@@ -29,9 +30,9 @@ public final class PiCommands {
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("pi")
                 .requires(source -> source.hasPermission(2))
                 .then(Commands.literal("status")
-                        .executes(ctx -> status(ctx.getSource(), manager)))
+                        .executes(ctx -> status(ctx.getSource(), manager, services.messages)))
                 .then(Commands.literal("reload")
-                        .executes(ctx -> reload(ctx.getSource(), manager)))
+                        .executes(ctx -> reload(ctx.getSource(), manager, services.messages)))
                 .then(Commands.literal("modules")
                         .then(Commands.literal("list")
                                 .executes(ctx -> list(ctx.getSource(), manager)))
@@ -49,6 +50,7 @@ public final class PiCommands {
                                                     return builder.buildFuture();
                                                 })
                                                 .executes(ctx -> setMode(ctx.getSource(), manager,
+                                                        services.messages,
                                                         StringArgumentType.getString(ctx, "id"),
                                                         StringArgumentType.getString(ctx, "mode")))))));
 
@@ -67,17 +69,18 @@ public final class PiCommands {
         });
     }
 
-    private static int status(CommandSourceStack source, ModuleManager manager) {
-        source.sendSuccess(() -> Component.literal("PI Suite 模块状态"), false);
+    private static int status(CommandSourceStack source, ModuleManager manager, MessageService messages) {
+        source.sendSuccess(() -> Component.literal(messages.getColored("core.status.header")), false);
         source.sendSuccess(() -> Component.literal(
                 String.format("%-14s %-6s %-10s %-9s %s", "Module", "Mode", "State", "Degraded", "Reason")), false);
         for (ModuleStatus status : manager.statuses()) {
+            String degraded = messages.getColored(status.degraded() ? "core.status.degraded.yes" : "core.status.degraded.no");
             String line = String.format("%-14s %-6s %-10s %-9s %s",
                     status.id(),
                     status.mode().id(),
                     status.state(),
-                    status.degraded() ? "yes" : "no",
-                    status.reason() == null ? "-" : status.reason());
+                    degraded,
+                    status.reason() == null ? messages.getColored("core.status.reason.none") : status.reason());
             source.sendSuccess(() -> Component.literal(line), false);
         }
         return 1;
@@ -92,7 +95,8 @@ public final class PiCommands {
         return 1;
     }
 
-    private static int setMode(CommandSourceStack source, ModuleManager manager, String id, String rawMode) {
+    private static int setMode(CommandSourceStack source, ModuleManager manager,
+                               MessageService messages, String id, String rawMode) {
         ModuleMode mode = switch (rawMode.toLowerCase(Locale.ROOT)) {
             case "on" -> ModuleMode.ON;
             case "auto" -> ModuleMode.AUTO;
@@ -100,12 +104,13 @@ public final class PiCommands {
             default -> null;
         };
         if (mode == null) {
-            source.sendFailure(Component.literal("模式必须是 on / auto / off"));
+            source.sendFailure(Component.literal(messages.getColored("core.modules.mode_invalid")));
             return 0;
         }
         try {
             manager.setMode(id, mode);
-            source.sendSuccess(() -> Component.literal("模块 " + id + " 已设为 " + mode.id()), true);
+            source.sendSuccess(() -> Component.literal(
+                    messages.getColored("core.modules.set", id, mode.id())), true);
             return 1;
         } catch (PiException ex) {
             source.sendFailure(Component.literal(ex.getMessage()));
@@ -113,9 +118,9 @@ public final class PiCommands {
         }
     }
 
-    private static int reload(CommandSourceStack source, ModuleManager manager) {
+    private static int reload(CommandSourceStack source, ModuleManager manager, MessageService messages) {
         manager.reload();
-        source.sendSuccess(() -> Component.literal("配置已重载"), true);
+        source.sendSuccess(() -> Component.literal(messages.getColored("core.reload.success")), true);
         return 1;
     }
 }

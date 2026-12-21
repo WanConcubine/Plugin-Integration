@@ -7,6 +7,7 @@ import dev.pi.api.economy.EconomyService;
 import dev.pi.api.event.EventRegistrar;
 import dev.pi.api.integration.IntegrationRegistry;
 import dev.pi.api.menu.MenuItemService;
+import dev.pi.api.message.MessageService;
 import dev.pi.api.permission.PermissionService;
 import dev.pi.api.placeholder.PlaceholderService;
 import dev.pi.api.schedule.Scheduler;
@@ -29,6 +30,8 @@ public interface ModuleContext {
     ClaimProvider claims();
 
     MenuItemService menuItems();
+
+    MessageService messages();
 
     Storage storage();
 

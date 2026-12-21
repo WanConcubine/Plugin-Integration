@@ -1,0 +1,11 @@
+dimension.minecraft.overworld: "主世界"
+dimension.minecraft.the_nether: "下界"
+dimension.minecraft.the_end: "末地"
+core.status.header: "PI Suite 模块状态"
+core.status.degraded.yes: "是"
+core.status.degraded.no: "否"
+core.status.reason.none: "-"
+core.modules.mode_invalid: "模式必须是 on / auto / off"
+core.modules.set: "模块 {} 已设为 {}"
+core.reload.success: "配置已重载"
+
