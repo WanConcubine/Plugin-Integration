@@ -1,5 +1,6 @@
 package dev.pi.module.commands;
 
+import dev.pi.api.message.MessageService;
 import dev.pi.api.schedule.Scheduler;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -15,14 +16,17 @@ public final class TeleportService {
     private final CommandsStore store;
     private final Scheduler scheduler;
     private final Object owner;
+    private final MessageService messages;
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
     private final Map<String, Long> cooldowns = new ConcurrentHashMap<>();
 
-    public TeleportService(CommandsSettings settings, CommandsStore store, Scheduler scheduler, Object owner) {
+    public TeleportService(CommandsSettings settings, CommandsStore store, Scheduler scheduler, Object owner,
+                           MessageService messages) {
         this.settings = settings;
         this.store = store;
         this.scheduler = scheduler;
         this.owner = owner;
+        this.messages = messages;
     }
 
     public boolean request(ServerPlayer player,
@@ -38,7 +42,7 @@ public final class TeleportService {
                            boolean recordBack) {
         int remaining = cooldownRemaining(player, command);
         if (remaining > 0 && !player.hasPermissions(2)) {
-            message(player, "传送冷却中，还需 " + CommandsUtil.formatSeconds(remaining));
+            message(player, messages.getColored("commands.teleport.cooldown", CommandsUtil.formatSeconds(remaining)));
             return false;
         }
         cancel(player, null);
@@ -53,7 +57,7 @@ public final class TeleportService {
         pending.put(player.getUUID(), entry);
         entry.task = scheduler.repeatOnServer(owner, 5, () -> checkStillValid(player));
         scheduler.onServerLater(owner, Math.max(1, warmupSeconds) * 20, () -> finish(player.getUUID()));
-        message(player, "传送将在 " + CommandsUtil.formatSeconds(warmupSeconds) + " 后执行，移动或受伤会取消");
+        message(player, messages.getColored("commands.teleport.warmup", CommandsUtil.formatSeconds(warmupSeconds)));
         return true;
     }
 
@@ -82,7 +86,7 @@ public final class TeleportService {
         double dy = player.getY() - entry.startY;
         double dz = player.getZ() - entry.startZ;
         if (!world.equals(entry.startWorld) || dx * dx + dy * dy + dz * dz > 0.25) {
-            cancel(player, "移动导致传送取消");
+            cancel(player, messages.getColored("commands.teleport.cancel_move"));
         }
     }
 
@@ -101,7 +105,7 @@ public final class TeleportService {
             cooldowns.put(player.getUUID() + ":" + command,
                     System.currentTimeMillis() + cooldownSeconds * 1000L);
         }
-        message(player, "已传送");
+        message(player, messages.getColored("commands.teleport.done"));
     }
 
     public void cancel(ServerPlayer player, String reason) {
@@ -118,7 +122,7 @@ public final class TeleportService {
     }
 
     public void cancelOnDamage(ServerPlayer player) {
-        cancel(player, "受伤导致传送取消");
+        cancel(player, messages.getColored("commands.teleport.cancel_damage"));
     }
 
     public void cancelOnLogout(ServerPlayer player) {

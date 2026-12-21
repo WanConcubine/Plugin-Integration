@@ -61,11 +61,13 @@ public final class WorldsCommands {
         if (!enabled(module, source)) {
             return 0;
         }
-        success(source, "维度规则");
+        success(source, module.messages().getColored("worlds.rules_header"));
         for (ServerLevel level : source.getServer().getAllLevels()) {
             String key = level.dimension().location().toString();
             int overrides = module.config().rules(key).size();
-            success(source, key + (overrides == 0 ? "  (无覆盖)" : "  (" + overrides + " 条覆盖)"));
+            success(source, overrides == 0
+                    ? module.messages().getColored("worlds.list.entry", key)
+                    : module.messages().getColored("worlds.list.entry_overrides", key, overrides));
         }
         return 1;
     }
@@ -76,14 +78,16 @@ public final class WorldsCommands {
         }
         var key = module.key(dimension);
         if (key == null) {
-            fail(source, "未知维度: " + dimension);
+            fail(source, module.messages().getColored("worlds.unknown_dimension", dimension));
             return 0;
         }
         ServerLevel level = source.getServer().getLevel(key);
-        success(source, "维度: " + key.location());
-        success(source, "状态: " + (level != null ? "loaded" : "unloaded"));
+        success(source, module.messages().getColored("worlds.info.dimension", key.location()));
+        success(source, module.messages().getColored("worlds.info.state",
+                module.messages().getColored(level != null ? "worlds.state.loaded" : "worlds.state.unloaded")));
         Map<String, String> overrides = module.config().rules(key.location().toString());
-        success(source, "规则覆盖: " + (overrides.isEmpty() ? "无" : overrides.toString()));
+        success(source, module.messages().getColored("worlds.info.overrides",
+                overrides.isEmpty() ? module.messages().getColored("worlds.none") : overrides.toString()));
         return 1;
     }
 
@@ -93,11 +97,11 @@ public final class WorldsCommands {
         }
         var key = module.key(dimension);
         if (key == null) {
-            fail(source, "未知维度: " + dimension);
+            fail(source, module.messages().getColored("worlds.unknown_dimension", dimension));
             return 0;
         }
         List<WorldRulesService.RuleView> rows = WorldRulesService.list(source.getServer(), key);
-        success(source, "规则: " + key.location());
+        success(source, module.messages().getColored("worlds.rules.title", key.location()));
         int shown = 0;
         for (WorldRulesService.RuleView row : rows) {
             if (!row.override().isEmpty() || !row.global().equals(row.effective())) {
@@ -108,7 +112,7 @@ public final class WorldsCommands {
             }
         }
         if (shown == 0) {
-            success(source, "无覆盖（全部跟随全局）");
+            success(source, module.messages().getColored("worlds.rules.no_overrides"));
         }
         return 1;
     }
@@ -120,15 +124,15 @@ public final class WorldsCommands {
         }
         var key = module.key(dimension);
         if (key == null) {
-            fail(source, "未知维度: " + dimension);
+            fail(source, module.messages().getColored("worlds.unknown_dimension", dimension));
             return 0;
         }
         var actor = source.getPlayer() == null ? null : source.getPlayer().getUUID();
         if (!module.setRule(dimension, rule, value, actor)) {
-            fail(source, "规则名或值无效: " + rule + "=" + value);
+            fail(source, module.messages().getColored("worlds.rules.invalid", rule, value));
             return 0;
         }
-        success(source, "已设置 " + key.location() + " " + rule + "=" + value);
+        success(source, module.messages().getColored("worlds.rules.set", key.location(), rule, value));
         return 1;
     }
 
@@ -138,24 +142,26 @@ public final class WorldsCommands {
         }
         var key = module.key(dimension);
         if (key == null) {
-            fail(source, "未知维度: " + dimension);
+            fail(source, module.messages().getColored("worlds.unknown_dimension", dimension));
             return 0;
         }
         var actor = source.getPlayer() == null ? null : source.getPlayer().getUUID();
         module.resetRule(dimension, rule, actor);
-        success(source, "已重置 " + key.location() + (rule == null ? " 的全部规则" : " 的 " + rule));
+        success(source, rule == null
+                ? module.messages().getColored("worlds.rules.reset_all", key.location())
+                : module.messages().getColored("worlds.rules.reset_one", key.location(), rule));
         return 1;
     }
 
     private static int reload(WorldsModule module, CommandSourceStack source) {
         module.reload();
-        success(source, "worlds 规则已重载");
+        success(source, module.messages().getColored("worlds.reloaded"));
         return 1;
     }
 
     private static boolean enabled(WorldsModule module, CommandSourceStack source) {
         if (!module.isEnabled()) {
-            fail(source, "worlds 模块当前不可用");
+            fail(source, module.messages().getColored("common.module_unavailable", "worlds"));
             return false;
         }
         return true;

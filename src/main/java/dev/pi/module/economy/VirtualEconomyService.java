@@ -1,6 +1,7 @@
 package dev.pi.module.economy;
 
 import dev.pi.api.economy.EconomyService;
+import dev.pi.api.message.MessageService;
 import dev.pi.api.event.PiEconomyPostTransactionEvent;
 import dev.pi.api.event.PiEconomyPreTransactionEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -15,12 +16,14 @@ public final class VirtualEconomyService implements EconomyService {
 
     private final EconomySettings settings;
     private final EconomyStore store;
+    private final MessageService messages;
     private final ThreadLocal<Boolean> mutating = ThreadLocal.withInitial(() -> false);
     private volatile boolean enabled;
 
-    public VirtualEconomyService(EconomySettings settings, EconomyStore store) {
+    public VirtualEconomyService(EconomySettings settings, EconomyStore store, MessageService messages) {
         this.settings = settings;
         this.store = store;
+        this.messages = messages;
     }
 
     public void setEnabled(boolean enabled) {
@@ -84,13 +87,13 @@ public final class VirtualEconomyService implements EconomyService {
     private EconomyResult execute(EconomyStore.Operation operation, UUID from, UUID to,
                                   long amount, String reason, String reference) {
         if (!enabled) {
-            return new EconomyResult(Status.UNAVAILABLE, 0, "economy 模块当前不可用");
+            return new EconomyResult(Status.UNAVAILABLE, 0, messages.get("economy.unavailable"));
         }
         if (amount <= 0) {
-            return new EconomyResult(Status.REJECTED, 0, "金额必须大于 0");
+            return new EconomyResult(Status.REJECTED, 0, messages.get("economy.amount.positive"));
         }
         if (mutating.get()) {
-            return new EconomyResult(Status.REJECTED, 0, "检测到经济事件重入，已拒绝本次变更");
+            return new EconomyResult(Status.REJECTED, 0, messages.get("economy.reentry"));
         }
 
         mutating.set(true);
@@ -102,7 +105,7 @@ public final class VirtualEconomyService implements EconomyService {
                 long fromAfter = from == null ? 0 : store.balance(from);
                 long toAfter = to == null ? 0 : store.balance(to);
                 post(from, to, amount, reason, reference, Status.REJECTED, fromAfter, toAfter);
-                return new EconomyResult(Status.REJECTED, fromAfter, "交易已被取消");
+                return new EconomyResult(Status.REJECTED, fromAfter, messages.get("economy.cancelled"));
             }
 
             EconomyStore.Change change = store.apply(operation, from, null, to, null,
@@ -116,7 +119,7 @@ public final class VirtualEconomyService implements EconomyService {
         } catch (RuntimeException ex) {
             post(from, to, amount, reason, reference, Status.ERROR, 0, 0);
             return new EconomyResult(Status.ERROR, 0,
-                    ex.getMessage() == null ? "经济存储失败" : ex.getMessage());
+                    ex.getMessage() == null ? messages.get("economy.storage_failed") : ex.getMessage());
         } finally {
             mutating.set(false);
         }

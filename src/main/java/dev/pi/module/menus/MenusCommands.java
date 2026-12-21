@@ -51,7 +51,7 @@ public final class MenusCommands {
     private static int giveItem(MenusModule module, CommandSourceStack source) {
         ServerPlayer player = source.getPlayer();
         if (player == null) {
-            source.sendFailure(Component.literal("该命令需要玩家执行"));
+            source.sendFailure(Component.literal(module.messages().getColored("common.player_only")));
             return 0;
         }
         return module.giveMenuItem(player) ? 1 : 0;
@@ -63,8 +63,8 @@ public final class MenusCommands {
                 : source.getServer().getPlayerList().getPlayerByName(targetName);
         if (target == null) {
             source.sendFailure(Component.literal(targetName == null
-                    ? "该命令需要玩家执行"
-                    : "玩家不在线: " + targetName));
+                    ? module.messages().getColored("common.player_only")
+                    : module.messages().getColored("common.player_offline", targetName)));
             return 0;
         }
         return module.openMenu(target, id, "command") ? 1 : 0;
@@ -72,7 +72,7 @@ public final class MenusCommands {
 
     private static int reload(MenusModule module, CommandSourceStack source) {
         int count = module.reload();
-        source.sendSuccess(() -> Component.literal("已重载 " + count + " 个菜单"), true);
+        source.sendSuccess(() -> Component.literal(module.messages().getColored("menus.reloaded", count)), true);
         return 1;
     }
 }

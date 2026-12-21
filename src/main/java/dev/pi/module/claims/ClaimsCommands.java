@@ -96,7 +96,7 @@ public final class ClaimsCommands {
         }
         ServerPlayer player = source.getPlayer();
         if (player == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         ClaimsModule.Outcome outcome = module.createClaim(player);
@@ -114,25 +114,25 @@ public final class ClaimsCommands {
         }
         ServerPlayer player = source.getPlayer();
         if (player == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         ChunkPos chunk = player.chunkPosition();
         String world = player.serverLevel().dimension().location().toString();
         Optional<ClaimsService.Claim> claim = module.service().claim(world, chunk.x, chunk.z);
         if (claim.isEmpty()) {
-            fail(source, "当前区块不是你的领地");
+            fail(source, module.messages().getColored("claims.not_in_claim"));
             return 0;
         }
         if (!claim.get().owner().equals(player.getUUID())) {
-            fail(source, "当前区块不是你的领地");
+            fail(source, module.messages().getColored("claims.not_in_claim"));
             return 0;
         }
         if (!module.service().delete(claim.get())) {
-            fail(source, "取消领地失败，请稍后重试");
+            fail(source, module.messages().getColored("claims.unclaim_failed"));
             return 0;
         }
-        success(source, "已取消当前区块的领地");
+        success(source, module.messages().getColored("claims.unclaimed"));
         return 1;
     }
 
@@ -142,15 +142,15 @@ public final class ClaimsCommands {
         }
         ServerPlayer player = source.getPlayer();
         if (player == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         List<ClaimsService.Claim> claims = module.service().claimsByOwner(player.getUUID());
         if (claims.isEmpty()) {
-            success(source, "你还没有领地");
+            success(source, module.messages().getColored("claims.none_yours"));
             return 1;
         }
-        success(source, "你的领地 (" + claims.size() + ")");
+        success(source, module.messages().getColored("claims.your_list", claims.size()));
         for (ClaimsService.Claim claim : claims) {
             success(source, line(claim));
         }
@@ -163,33 +163,33 @@ public final class ClaimsCommands {
         }
         ServerPlayer player = source.getPlayer();
         if (player == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         Optional<ClaimsService.Claim> claim = currentOwnedClaim(module, player);
         if (claim.isEmpty()) {
-            fail(source, "当前区块不是你的领地");
+            fail(source, module.messages().getColored("claims.not_in_claim"));
             return 0;
         }
         Resolved target = resolve(source, targetName);
         if (target == null) {
-            fail(source, "找不到玩家: " + targetName);
+            fail(source, module.messages().getColored("common.player_not_found", targetName));
             return 0;
         }
         if (target.uuid().equals(player.getUUID())) {
-            fail(source, "不能信任自己");
+            fail(source, module.messages().getColored("claims.trust.self"));
             return 0;
         }
         if (add) {
             if (module.service().addTrust(claim.get(), target.uuid())) {
-                success(source, "已信任 " + target.name());
+                success(source, module.messages().getColored("claims.trust.added", target.name()));
                 return 1;
             }
         } else if (module.service().removeTrust(claim.get(), target.uuid())) {
-            success(source, "已取消信任 " + target.name());
+            success(source, module.messages().getColored("claims.trust.removed", target.name()));
             return 1;
         }
-        fail(source, "操作失败");
+        fail(source, module.messages().getColored("common.request_failed"));
         return 0;
     }
 
@@ -199,24 +199,24 @@ public final class ClaimsCommands {
         }
         ServerPlayer player = source.getPlayer();
         if (player == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         Optional<ClaimsService.Claim> claim = currentOwnedClaim(module, player);
         if (claim.isEmpty()) {
-            fail(source, "当前区块不是你的领地");
+            fail(source, module.messages().getColored("claims.not_in_claim"));
             return 0;
         }
-        String flag = validateFlag(source, rawFlag);
-        String value = validateValue(source, rawValue);
+        String flag = validateFlag(module, source, rawFlag);
+        String value = validateValue(module, source, rawValue);
         if (flag == null || value == null) {
             return 0;
         }
         if (!module.service().setFlag(claim.get(), flag, value)) {
-            fail(source, "flag 更新失败");
+            fail(source, module.messages().getColored("claims.flag.failed"));
             return 0;
         }
-        success(source, "已设置 " + flag + "=" + value);
+        success(source, module.messages().getColored("claims.flag.set", flag, value));
         return 1;
     }
 
@@ -230,16 +230,16 @@ public final class ClaimsCommands {
         } else {
             Resolved target = resolve(source, targetName);
             if (target == null) {
-                fail(source, "找不到玩家: " + targetName);
+                fail(source, module.messages().getColored("common.player_not_found", targetName));
                 return 0;
             }
             claims = module.service().claimsByOwner(target.uuid());
         }
         if (claims.isEmpty()) {
-            success(source, "没有领地");
+            success(source, module.messages().getColored("claims.none"));
             return 1;
         }
-        success(source, "领地总数: " + claims.size() + "（最多显示 100）");
+        success(source, module.messages().getColored("claims.total", claims.size()));
         int count = 0;
         for (ClaimsService.Claim claim : claims) {
             if (count++ >= 100) {
@@ -269,23 +269,24 @@ public final class ClaimsCommands {
         }
         Resolved target = resolve(source, targetName);
         if (target == null) {
-            fail(source, "找不到玩家: " + targetName);
+            fail(source, module.messages().getColored("common.player_not_found", targetName));
             return 0;
         }
         Optional<ClaimsService.Claim> claim = module.service().claim(world, chunkX, chunkZ);
         if (claim.isEmpty()) {
-            fail(source, "该区块没有领地");
+            fail(source, module.messages().getColored("claims.chunk_no_claim"));
             return 0;
         }
         if (!claim.get().owner().equals(target.uuid())) {
-            fail(source, "该领地不属于 " + target.name());
+            fail(source, module.messages().getColored("claims.not_yours_target", target.name()));
             return 0;
         }
         if (!module.service().delete(claim.get())) {
-            fail(source, "删除领地失败，请稍后重试");
+            fail(source, module.messages().getColored("claims.delete_failed"));
             return 0;
         }
-        success(source, "已删除 " + target.name() + " 的领地 " + world + " " + chunkX + ", " + chunkZ);
+        success(source, module.messages().getColored("claims.deleted",
+                target.name(), world, chunkX, chunkZ));
         return 1;
     }
 
@@ -296,28 +297,29 @@ public final class ClaimsCommands {
         }
         Resolved target = resolve(source, targetName);
         if (target == null) {
-            fail(source, "找不到玩家: " + targetName);
+            fail(source, module.messages().getColored("common.player_not_found", targetName));
             return 0;
         }
         Optional<ClaimsService.Claim> claim = module.service().claim(world, chunkX, chunkZ);
         if (claim.isEmpty()) {
-            fail(source, "该区块没有领地");
+            fail(source, module.messages().getColored("claims.chunk_no_claim"));
             return 0;
         }
         if (!claim.get().owner().equals(target.uuid())) {
-            fail(source, "该领地不属于 " + target.name());
+            fail(source, module.messages().getColored("claims.not_yours_target", target.name()));
             return 0;
         }
-        String flag = validateFlag(source, rawFlag);
-        String value = validateValue(source, rawValue);
+        String flag = validateFlag(module, source, rawFlag);
+        String value = validateValue(module, source, rawValue);
         if (flag == null || value == null) {
             return 0;
         }
         if (!module.service().setFlag(claim.get(), flag, value)) {
-            fail(source, "flag 更新失败");
+            fail(source, module.messages().getColored("claims.flag.failed"));
             return 0;
         }
-        success(source, "已设置 " + world + " " + chunkX + "," + chunkZ + " " + flag + "=" + value);
+        success(source, module.messages().getColored("claims.flag.set_in_claim",
+                world, chunkX, chunkZ, flag, value));
         return 1;
     }
 
@@ -328,29 +330,29 @@ public final class ClaimsCommands {
         return claim.filter(value -> value.owner().equals(player.getUUID()));
     }
 
-    private static String validateFlag(CommandSourceStack source, String raw) {
+    private static String validateFlag(ClaimsModule module, CommandSourceStack source, String raw) {
         String flag = raw.toLowerCase(Locale.ROOT);
         for (String known : ClaimsSettings.FLAGS) {
             if (known.equals(flag)) {
                 return flag;
             }
         }
-        fail(source, "未知 flag: " + raw);
+        fail(source, module.messages().getColored("claims.unknown_flag", raw));
         return null;
     }
 
-    private static String validateValue(CommandSourceStack source, String raw) {
+    private static String validateValue(ClaimsModule module, CommandSourceStack source, String raw) {
         String value = raw.toLowerCase(Locale.ROOT);
         if (value.equals("allow") || value.equals("deny")) {
             return value;
         }
-        fail(source, "flag 值只能是 allow 或 deny");
+        fail(source, module.messages().getColored("claims.flag_value_invalid"));
         return null;
     }
 
     private static boolean enabled(ClaimsModule module, CommandSourceStack source) {
         if (!module.isEnabled()) {
-            fail(source, "claims 模块当前不可用");
+            fail(source, module.messages().getColored("common.module_unavailable", "claims"));
             return false;
         }
         return true;

@@ -6,6 +6,7 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.RegistryOps;
+import dev.pi.api.message.MessageService;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -118,13 +119,13 @@ public final class AuditFormat {
         return TIME.format(Instant.ofEpochMilli(epochMillis));
     }
 
-    public static Long durationStart(String raw) {
+    public static Long durationStart(String raw, MessageService messages) {
         if (raw == null || raw.isBlank()) {
             return null;
         }
         Matcher matcher = DURATION.matcher(raw.trim().toLowerCase());
         if (!matcher.matches()) {
-            throw new IllegalArgumentException("时间格式应为 30s / 10m / 2h / 7d");
+            throw new IllegalArgumentException(messages.getColored("audit.format.duration_invalid"));
         }
         long amount = Long.parseLong(matcher.group(1));
         long unitMillis = switch (matcher.group(2)) {
@@ -132,7 +133,7 @@ public final class AuditFormat {
             case "m" -> 60_000L;
             case "h" -> 3_600_000L;
             case "d" -> 86_400_000L;
-            default -> throw new IllegalArgumentException("未知时间单位");
+            default -> throw new IllegalArgumentException(messages.getColored("audit.format.unknown_unit"));
         };
         return System.currentTimeMillis() - amount * unitMillis;
     }

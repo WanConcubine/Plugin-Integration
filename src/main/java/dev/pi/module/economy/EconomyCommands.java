@@ -104,25 +104,27 @@ public final class EconomyCommands {
         if (targetName == null) {
             ServerPlayer player = source.getPlayer();
             if (player == null) {
-                fail(source, "控制台需要指定玩家名");
+                fail(source, module.messages().getColored("economy.console_need_player"));
                 return 0;
             }
             resolved = new Resolved(player.getUUID(), player.getGameProfile().getName(), player);
         } else {
             if (!source.hasPermission(2) && (source.getPlayer() == null
                     || !source.getPlayer().getGameProfile().getName().equalsIgnoreCase(targetName))) {
-                fail(source, "没有权限查询其他玩家的余额");
+                fail(source, module.messages().getColored("economy.no_permission_balance"));
                 return 0;
             }
             resolved = resolve(source, targetName);
             if (resolved == null) {
-                fail(source, "找不到玩家: " + targetName);
+                fail(source, module.messages().getColored("common.player_not_found", targetName));
                 return 0;
             }
         }
         long balance = module.service().balance(resolved.uuid());
         String prefix = source.getPlayer() != null
-                && source.getPlayer().getUUID().equals(resolved.uuid()) ? "余额" : resolved.name() + " 的余额";
+                && source.getPlayer().getUUID().equals(resolved.uuid())
+                ? module.messages().getColored("economy.balance.self")
+                : module.messages().getColored("economy.balance.other", resolved.name());
         success(source, prefix + ": " + module.settings().format(balance));
         return 1;
     }
@@ -133,16 +135,16 @@ public final class EconomyCommands {
         }
         ServerPlayer player = source.getPlayer();
         if (player == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         Resolved target = resolveOnline(source, targetName);
         if (target == null) {
-            fail(source, "玩家不在线: " + targetName);
+            fail(source, module.messages().getColored("common.player_offline", targetName));
             return 0;
         }
         if (target.uuid().equals(player.getUUID())) {
-            fail(source, "不能向自己转账");
+            fail(source, module.messages().getColored("economy.pay.self"));
             return 0;
         }
         long amount = amount(module, source, rawAmount);
@@ -151,8 +153,8 @@ public final class EconomyCommands {
         }
         EconomySettings settings = module.settings();
         if (amount < settings.payMin() || amount > settings.payMax()) {
-            fail(source, "转账金额需在 " + settings.format(settings.payMin())
-                    + " ~ " + settings.format(settings.payMax()) + " 之间");
+            fail(source, module.messages().getColored("economy.pay.range",
+                    settings.format(settings.payMin()), settings.format(settings.payMax())));
             return 0;
         }
         var result = module.service().transfer(player.getUUID(), target.uuid(), amount, "pay",
@@ -162,10 +164,11 @@ public final class EconomyCommands {
             return 0;
         }
         ServerPlayer other = target.player();
-        success(source, "已向 " + target.name() + " 转账 " + settings.format(amount));
+        success(source, module.messages().getColored("economy.pay.sent", target.name(), settings.format(amount)));
         if (other != null) {
-            other.displayClientMessage(Component.literal(player.getGameProfile().getName()
-                    + " 向你转账 " + settings.format(amount)), false);
+            other.displayClientMessage(Component.literal(
+                    module.messages().getColored("economy.pay.received",
+                            player.getGameProfile().getName(), settings.format(amount))), false);
         }
         return 1;
     }
@@ -176,12 +179,12 @@ public final class EconomyCommands {
         }
         List<dev.pi.api.economy.EconomyService.BalanceEntry> entries = module.service().top(100);
         if (entries.isEmpty()) {
-            success(source, "还没有经济数据");
+            success(source, module.messages().getColored("economy.baltop.empty"));
             return 1;
         }
         int pages = Math.max(1, (entries.size() + PAGE_SIZE - 1) / PAGE_SIZE);
         int current = Math.max(1, Math.min(page, pages));
-        success(source, "余额排行 (第 " + current + "/" + pages + " 页)");
+        success(source, module.messages().getColored("economy.baltop.header", current, pages));
         int start = (current - 1) * PAGE_SIZE;
         int end = Math.min(entries.size(), start + PAGE_SIZE);
         for (int index = start; index < end; index++) {
@@ -195,7 +198,7 @@ public final class EconomyCommands {
     private static int shop(EconomyModule module, CommandSourceStack source) {
         ServerPlayer player = source.getPlayer();
         if (player == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         if (!available(module, source)) {
@@ -207,11 +210,11 @@ public final class EconomyCommands {
     private static int shopReload(EconomyModule module, CommandSourceStack source) {
         ShopService shop = module.shop();
         if (shop == null) {
-            fail(source, "经济模块未启用");
+            fail(source, module.messages().getColored("common.module_unavailable", "economy"));
             return 0;
         }
         int count = shop.reload();
-        success(source, "已重载商店配置: " + count + " 件商品");
+        success(source, module.messages().getColored("economy.shop.reloaded", count));
         return 1;
     }
 
@@ -222,14 +225,14 @@ public final class EconomyCommands {
         }
         Resolved target = resolve(source, targetName);
         if (target == null) {
-            fail(source, "找不到玩家: " + targetName);
+            fail(source, module.messages().getColored("common.player_not_found", targetName));
             return 0;
         }
         long amount;
         try {
             amount = module.settings().parseAmount(rawAmount, change == Change.SET);
-        } catch (IllegalArgumentException ex) {
-            fail(source, ex.getMessage());
+        } catch (EconomySettings.AmountException ex) {
+            fail(source, module.messages().getColored(ex.key(), ex.args()));
             return 0;
         }
         var settings = module.settings();
@@ -242,7 +245,8 @@ public final class EconomyCommands {
                 var delta = amount - current;
                 if (delta == 0) {
                     yield new dev.pi.api.economy.EconomyService.EconomyResult(
-                            dev.pi.api.economy.EconomyService.Status.SUCCESS, current, "余额未变化");
+                            dev.pi.api.economy.EconomyService.Status.SUCCESS, current,
+                            module.messages().getColored("economy.admin.no_change"));
                 }
                 yield delta > 0
                         ? service.deposit(target.uuid(), delta, "admin:set", "admin")
@@ -254,7 +258,8 @@ public final class EconomyCommands {
             return 0;
         }
         module.updateName(target.uuid(), target.name());
-        success(source, target.name() + " 当前余额: " + settings.format(service.balance(target.uuid())));
+        success(source, module.messages().getColored("economy.admin.balance",
+                target.name(), settings.format(service.balance(target.uuid()))));
         return 1;
     }
 
@@ -266,7 +271,8 @@ public final class EconomyCommands {
         Resolved from = resolve(source, fromName);
         Resolved to = resolve(source, toName);
         if (from == null || to == null) {
-            fail(source, "找不到玩家: " + (from == null ? fromName : toName));
+            fail(source, module.messages().getColored("common.player_not_found",
+                from == null ? fromName : toName));
             return 0;
         }
         long amount = amount(module, source, rawAmount);
@@ -280,14 +286,14 @@ public final class EconomyCommands {
         }
         module.updateName(from.uuid(), from.name());
         module.updateName(to.uuid(), to.name());
-        success(source, "已从 " + from.name() + " 转账 " + module.settings().format(amount)
-                + " 给 " + to.name());
+        success(source, module.messages().getColored("economy.admin.paid",
+                from.name(), module.settings().format(amount), to.name()));
         return 1;
     }
 
     private static boolean available(EconomyModule module, CommandSourceStack source) {
         if (module.service() == null || !module.service().isAvailable()) {
-            fail(source, "economy 模块当前不可用");
+            fail(source, module.messages().getColored("common.module_unavailable", "economy"));
             return false;
         }
         return true;
@@ -296,8 +302,8 @@ public final class EconomyCommands {
     private static long amount(EconomyModule module, CommandSourceStack source, String raw) {
         try {
             return module.settings().parseAmount(raw);
-        } catch (IllegalArgumentException ex) {
-            fail(source, ex.getMessage());
+        } catch (EconomySettings.AmountException ex) {
+            fail(source, module.messages().getColored(ex.key(), ex.args()));
             return -1;
         }
     }
@@ -305,11 +311,12 @@ public final class EconomyCommands {
     private static String message(EconomyModule module,
                                   dev.pi.api.economy.EconomyService.EconomyResult result) {
         return switch (result.status()) {
-            case SUCCESS -> "成功";
-            case INSUFFICIENT_FUNDS -> "余额不足";
-            case ACCOUNT_MISSING -> "账户不存在";
-            case UNAVAILABLE -> "经济模块不可用";
-            case REJECTED, ERROR -> result.message() == null ? "操作失败" : result.message();
+            case SUCCESS -> module.messages().getColored("economy.status.success");
+            case INSUFFICIENT_FUNDS -> module.messages().getColored("economy.status.insufficient");
+            case ACCOUNT_MISSING -> module.messages().getColored("economy.status.account_missing");
+            case UNAVAILABLE -> module.messages().getColored("economy.status.unavailable");
+            case REJECTED, ERROR -> result.message() == null
+                    ? module.messages().getColored("common.request_failed") : result.message();
         };
     }
 

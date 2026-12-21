@@ -68,7 +68,7 @@ public final class ChatCommands {
         }
         ServerPlayer player = source.getPlayer();
         if (player == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         return module.setNickname(player, name) ? 1 : 0;
@@ -80,21 +80,21 @@ public final class ChatCommands {
         }
         ServerPlayer player = source.getPlayer();
         if (player == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         if (!module.privateEnabled()) {
-            fail(source, "私聊功能已禁用");
+            fail(source, module.messages().getColored("chat.private.disabled"));
             return 0;
         }
         UUID targetId = module.replyTarget(player.getUUID());
         if (targetId == null) {
-            fail(source, "没有可回复的对象");
+            fail(source, module.messages().getColored("chat.reply.no_target"));
             return 0;
         }
         ServerPlayer target = source.getServer().getPlayerList().getPlayer(targetId);
         if (target == null) {
-            fail(source, "对方已离线");
+            fail(source, module.messages().getColored("chat.reply.target_offline"));
             return 0;
         }
         return module.sendPrivate(player, target, message) ? 1 : 0;
@@ -107,7 +107,7 @@ public final class ChatCommands {
         }
         Resolved target = resolve(source, targetName);
         if (target == null) {
-            fail(source, "找不到玩家: " + targetName);
+            fail(source, module.messages().getColored("common.player_not_found", targetName));
             return 0;
         }
         long until;
@@ -122,7 +122,7 @@ public final class ChatCommands {
         } else {
             int seconds = ChatSettings.seconds(rawDuration, -1);
             if (seconds <= 0) {
-                fail(source, "时长格式不正确，例如 30m、1h、7d、perm");
+                fail(source, module.messages().getColored("chat.mute.duration_invalid"));
                 return 0;
             }
             until = System.currentTimeMillis() + seconds * 1000L;
@@ -133,10 +133,12 @@ public final class ChatCommands {
         if (online != null) {
             module.notifyMuted(online);
         }
-        String display = until == Long.MAX_VALUE ? "永久" : ChatModule.duration(
+        String display = until == Long.MAX_VALUE
+                ? module.messages().getColored("common.permanent")
+                : ChatModule.duration(
                 Math.max(1, (until - System.currentTimeMillis() + 999) / 1000));
-        success(source, "已禁言 " + target.name() + " " + display
-                + (reason.isBlank() ? "" : "（原因：" + reason + "）"));
+        success(source, module.messages().getColored("chat.mute.done", target.name(), display,
+                reason.isBlank() ? "" : module.messages().getColored("chat.mute.reason_suffix", reason)));
         return 1;
     }
 
@@ -146,20 +148,20 @@ public final class ChatCommands {
         }
         Resolved target = resolve(source, targetName);
         if (target == null) {
-            fail(source, "找不到玩家: " + targetName);
+            fail(source, module.messages().getColored("common.player_not_found", targetName));
             return 0;
         }
         if (module.unmute(target.uuid())) {
-            success(source, "已解除 " + target.name() + " 的禁言");
+            success(source, module.messages().getColored("chat.unmute.done", target.name()));
             return 1;
         }
-        fail(source, target.name() + " 未被禁言");
+        fail(source, module.messages().getColored("chat.unmute.not_muted", target.name()));
         return 0;
     }
 
     private static boolean enabled(ChatModule module, CommandSourceStack source) {
         if (!module.isEnabled()) {
-            fail(source, "chat 模块当前不可用");
+            fail(source, module.messages().getColored("common.module_unavailable", "chat"));
             return false;
         }
         return true;

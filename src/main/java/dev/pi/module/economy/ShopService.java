@@ -45,7 +45,7 @@ public final class ShopService {
     public boolean open(ServerPlayer player) {
         ShopDefinition current = definition;
         if (current == null || current.items().isEmpty()) {
-            player.displayClientMessage(Component.literal("商店暂未配置商品"), false);
+            player.displayClientMessage(msg("shop.no_items"), false);
             return false;
         }
         SimpleContainer container = new SimpleContainer(current.size());
@@ -75,7 +75,7 @@ public final class ShopService {
 
     public void handleClick(ServerPlayer player, ShopDefinition definition, ShopItem item, int button) {
         if (module.service() == null || !module.service().isAvailable()) {
-            player.displayClientMessage(Component.literal("经济模块当前不可用"), false);
+            player.displayClientMessage(msg("shop.unavailable"), false);
             return;
         }
         long now = System.currentTimeMillis();
@@ -94,14 +94,14 @@ public final class ShopService {
     private void buy(ServerPlayer player, ShopItem item) {
         EconomySettings settings = module.settings();
         if (item.buy() <= 0) {
-            player.displayClientMessage(Component.literal("该商品不出售"), false);
+            player.displayClientMessage(msg("shop.not_selling"), false);
             return;
         }
         ItemStack stack = item.createStack();
         EconomyService.EconomyResult result = module.service().withdraw(
                 player.getUUID(), item.buy(), "shop:buy", "shop:" + item.key());
         if (result.status() != EconomyService.Status.SUCCESS) {
-            player.displayClientMessage(Component.literal("购买失败: " + result.message()), false);
+            player.displayClientMessage(msg("shop.buy_failed", result.message()), false);
             return;
         }
         Inventory inventory = player.getInventory();
@@ -113,25 +113,25 @@ public final class ShopService {
                 removeMatching(inventory, item.createStack(), addedCount);
             }
             module.service().deposit(player.getUUID(), item.buy(), "shop:refund", "shop:" + item.key());
-            player.displayClientMessage(Component.literal("背包空间不足，已退款"), false);
+            player.displayClientMessage(msg("shop.inventory_full_refund"), false);
             return;
         }
         inventory.setChanged();
-        player.displayClientMessage(Component.literal("购买 " + item.amount() + " 个 "
-                + displayName + "，花费 " + settings.format(item.buy())), false);
+        player.displayClientMessage(msg("shop.bought", item.amount(), displayName,
+                settings.format(item.buy())), false);
     }
 
     private void sell(ServerPlayer player, ShopItem item) {
         EconomySettings settings = module.settings();
         if (item.sell() <= 0) {
-            player.displayClientMessage(Component.literal("该商品不回收"), false);
+            player.displayClientMessage(msg("shop.not_buying"), false);
             return;
         }
         Inventory inventory = player.getInventory();
         ItemStack template = item.createStack();
         int available = countMatching(inventory, template);
         if (available < item.amount()) {
-            player.displayClientMessage(Component.literal("物品不足，需要 " + item.amount() + " 个"), false);
+            player.displayClientMessage(msg("shop.not_enough_items", item.amount()), false);
             return;
         }
         removeMatching(inventory, template, item.amount());
@@ -140,12 +140,12 @@ public final class ShopService {
         if (result.status() != EconomyService.Status.SUCCESS) {
             inventory.add(template);
             inventory.setChanged();
-            player.displayClientMessage(Component.literal("出售失败: " + result.message()), false);
+            player.displayClientMessage(msg("shop.sell_failed", result.message()), false);
             return;
         }
         inventory.setChanged();
-        player.displayClientMessage(Component.literal("出售 " + item.amount() + " 个 "
-                + stackName(template) + "，获得 " + settings.format(item.sell())), false);
+        player.displayClientMessage(msg("shop.sold", item.amount(), stackName(template),
+                settings.format(item.sell())), false);
     }
 
     private ItemStack displayStack(ShopItem item, EconomySettings settings) {
@@ -153,9 +153,9 @@ public final class ShopService {
         Component name = Component.literal(color("&f" + stackName(item.createStack())));
         stack.set(DataComponents.CUSTOM_NAME, name);
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal(color("&7买入: &a" + (item.buy() > 0 ? settings.format(item.buy()) : "不卖"))),
-                Component.literal(color("&7卖出: &e" + (item.sell() > 0 ? settings.format(item.sell()) : "不收"))),
-                Component.literal(color("&8左键买入 / 右键卖出"))
+                msg("shop.lore.buy", item.buy() > 0 ? settings.format(item.buy()) : msg("shop.lore.none_sell")),
+                msg("shop.lore.sell", item.sell() > 0 ? settings.format(item.sell()) : msg("shop.lore.none_buy")),
+                msg("shop.lore.hint")
         )));
         return stack;
     }
@@ -188,6 +188,10 @@ public final class ShopService {
 
     private static String stackName(ItemStack stack) {
         return stack.getHoverName().getString();
+    }
+
+    private Component msg(String key, Object... args) {
+        return Component.literal(module.messages().getColored(key, args));
     }
 
     private static String color(String raw) {

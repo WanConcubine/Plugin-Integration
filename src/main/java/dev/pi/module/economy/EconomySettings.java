@@ -53,24 +53,43 @@ public record EconomySettings(
 
     public long parseAmount(String raw, boolean allowZero) {
         if (raw == null || raw.isBlank()) {
-            throw new IllegalArgumentException("金额不能为空");
+            throw new AmountException("economy.amount.empty");
         }
         BigDecimal value;
         try {
             value = new BigDecimal(raw.trim());
         } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException("金额格式不正确: " + raw);
+            throw new AmountException("economy.amount.invalid", raw);
         }
         if (value.signum() < 0 || (value.signum() == 0 && !allowZero)) {
-            throw new IllegalArgumentException("金额必须大于 0");
+            throw new AmountException("economy.amount.positive");
         }
         if (value.stripTrailingZeros().scale() > decimals) {
-            throw new IllegalArgumentException("金额最多支持 " + decimals + " 位小数");
+            throw new AmountException("economy.amount.decimals", decimals);
         }
         try {
             return value.movePointRight(decimals).longValueExact();
         } catch (ArithmeticException ex) {
-            throw new IllegalArgumentException("金额超出范围");
+            throw new AmountException("economy.amount.overflow");
+        }
+    }
+
+    public static final class AmountException extends IllegalArgumentException {
+        private final String key;
+        private final Object[] args;
+
+        public AmountException(String key, Object... args) {
+            super(key);
+            this.key = key;
+            this.args = args;
+        }
+
+        public String key() {
+            return key;
+        }
+
+        public Object[] args() {
+            return args;
         }
     }
 

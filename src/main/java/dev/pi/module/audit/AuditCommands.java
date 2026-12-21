@@ -3,6 +3,7 @@ package dev.pi.module.audit;
 import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import dev.pi.api.message.MessageService;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -81,7 +82,7 @@ public final class AuditCommands {
         }
         AuditQuery query;
         try {
-            query = parseQuery(source, filter, module.pageSize());
+            query = parseQuery(source, filter, module.pageSize(), module.messages());
         } catch (IllegalArgumentException ex) {
             source.sendFailure(Component.literal(ex.getMessage()));
             return 0;
@@ -89,7 +90,7 @@ public final class AuditCommands {
         CompletableFuture<List<AuditRecord>> future = module.ready()
                 .thenCompose(ignored -> module.flushNow())
                 .thenCompose(ignored -> module.store().query(query));
-        handle(module, source, future, records -> sendLookup(source, query, records));
+        handle(module, source, future, records -> sendLookup(module, source, query, records));
         return 1;
     }
 
@@ -99,10 +100,10 @@ public final class AuditCommands {
         }
         handle(module, source, loadData(module, id), data -> {
             if (data.isEmpty()) {
-                source.sendFailure(Component.literal("记录不存在: #" + id));
+                source.sendFailure(Component.literal(module.messages().getColored("audit.record_not_found", id)));
                 return;
             }
-            preview(source, data.get());
+            preview(module, source, data.get());
         });
         return 1;
     }
@@ -113,7 +114,7 @@ public final class AuditCommands {
         }
         handle(module, source, loadData(module, id), data -> {
             if (data.isEmpty()) {
-                source.sendFailure(Component.literal("记录不存在: #" + id));
+                source.sendFailure(Component.literal(module.messages().getColored("audit.record_not_found", id)));
                 return;
             }
             performRollback(module, source, data.get(), force);
@@ -127,7 +128,7 @@ public final class AuditCommands {
         }
         BatchFilter parsed;
         try {
-            parsed = parseBatchFilter(source, filter, module.batchLimit());
+            parsed = parseBatchFilter(source, filter, module.batchLimit(), module.messages());
         } catch (IllegalArgumentException ex) {
             source.sendFailure(Component.literal(ex.getMessage()));
             return 0;
@@ -137,16 +138,18 @@ public final class AuditCommands {
                 .thenCompose(ignored -> module.store().countBatch(parsed.query()));
         handle(module, source, future, count -> {
             if (count <= 0) {
-                source.sendSuccess(() -> Component.literal("没有匹配的可回滚记录"), false);
+                source.sendSuccess(() -> Component.literal(
+                        module.messages().getColored("audit.no_matching_rollback")), false);
                 return;
             }
-            source.sendSuccess(() -> Component.literal(
-                    "匹配 " + count + " 条，本次最多处理 " + parsed.limit() + " 条（最新优先）"), false);
+            source.sendSuccess(() -> Component.literal(module.messages().getColored(
+                    "audit.batch.preview", count, parsed.limit())), false);
             if (parsed.force()) {
-                source.sendSuccess(() -> Component.literal("当前为强制模式：容器冲突也会回滚"), false);
+                source.sendSuccess(() -> Component.literal(
+                        module.messages().getColored("audit.batch.force_mode")), false);
             }
             source.sendSuccess(() -> Component.literal(
-                    "执行 /pi audit rollback batch confirm " + filter + " 确认"), false);
+                    module.messages().getColored("audit.batch.confirm_hint", filter)), false);
         });
         return 1;
     }
@@ -157,7 +160,7 @@ public final class AuditCommands {
         }
         BatchFilter parsed;
         try {
-            parsed = parseBatchFilter(source, filter, module.batchLimit());
+            parsed = parseBatchFilter(source, filter, module.batchLimit(), module.messages());
         } catch (IllegalArgumentException ex) {
             source.sendFailure(Component.literal(ex.getMessage()));
             return 0;
@@ -194,7 +197,8 @@ public final class AuditCommands {
                                    List<BatchEntry> entries,
                                    boolean force) {
         if (entries.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("没有匹配的可回滚记录"), false);
+            source.sendSuccess(() -> Component.literal(
+                    module.messages().getColored("audit.no_matching_rollback")), false);
             return;
         }
         int success = 0;
@@ -252,9 +256,8 @@ public final class AuditCommands {
         final int successCount = success;
         final int conflictCount = conflicts;
         final int failedCount = failed;
-        source.sendSuccess(() -> Component.literal(
-                "批量回滚完成：成功 " + successCount + "，冲突跳过 " + conflictCount + "，失败 " + failedCount
-                        + "（共 " + entries.size() + "）"), true);
+        source.sendSuccess(() -> Component.literal(module.messages().getColored(
+                "audit.batch.done", successCount, conflictCount, failedCount, entries.size())), true);
 
         if (rollbacks.isEmpty()) {
             return;
@@ -264,8 +267,8 @@ public final class AuditCommands {
                 .whenComplete((ignored, error) -> {
                     if (error != null) {
                         LOG.error("batch rollback write-back failed", error);
-                        module.scheduler().onServer(() ->
-                                source.sendFailure(Component.literal("批量回滚记录写入失败: " + rootMessage(error))));
+                        module.scheduler().onServer(() -> source.sendFailure(Component.literal(
+                                module.messages().getColored("audit.batch.write_failed", rootMessage(error)))));
                     }
                 });
     }
@@ -289,10 +292,10 @@ public final class AuditCommands {
         );
     }
 
-    private static BatchFilter parseBatchFilter(CommandSourceStack source, String filter, int defaultLimit) {
+    private static BatchFilter parseBatchFilter(CommandSourceStack source, String filter, int defaultLimit,
+                                                MessageService messages) {
         if (filter == null || filter.isBlank()) {
-            throw new IllegalArgumentException(
-                    "批量回滚需要至少一个筛选条件：--player / --action / --time / --radius");
+            throw new IllegalArgumentException(messages.getColored("audit.batch.need_filter"));
         }
         String player = null;
         String action = null;
@@ -308,23 +311,22 @@ public final class AuditCommands {
         for (int index = 0; index < tokens.length; index++) {
             String token = tokens[index];
             switch (token) {
-                case "--player" -> player = value(tokens, ++index, token);
-                case "--action" -> action = value(tokens, ++index, token);
-                case "--time" -> since = AuditFormat.durationStart(value(tokens, ++index, token));
-                case "--radius" -> radius = positiveInt(value(tokens, ++index, token), token);
-                case "--limit" -> limit = positiveInt(value(tokens, ++index, token), token);
+                case "--player" -> player = value(tokens, ++index, token, messages);
+                case "--action" -> action = value(tokens, ++index, token, messages);
+                case "--time" -> since = AuditFormat.durationStart(value(tokens, ++index, token, messages), messages);
+                case "--radius" -> radius = positiveInt(value(tokens, ++index, token, messages), token, messages);
+                case "--limit" -> limit = positiveInt(value(tokens, ++index, token, messages), token, messages);
                 case "--force" -> force = true;
-                default -> throw new IllegalArgumentException("未知参数: " + token);
+                default -> throw new IllegalArgumentException(messages.getColored("audit.unknown_arg", token));
             }
         }
         if (player == null && action == null && since == null && radius == null) {
-            throw new IllegalArgumentException(
-                    "批量回滚需要至少一个筛选条件：--player / --action / --time / --radius");
+            throw new IllegalArgumentException(messages.getColored("audit.batch.need_filter"));
         }
         if (radius != null) {
             ServerPlayer playerSource = source.getPlayer();
             if (playerSource == null) {
-                throw new IllegalArgumentException("--radius 需要玩家执行");
+                throw new IllegalArgumentException(messages.getColored("audit.radius_need_player"));
             }
             world = playerSource.serverLevel().dimension().location().toString();
             centerX = playerSource.blockPosition().getX();
@@ -365,13 +367,14 @@ public final class AuditCommands {
                 .thenCompose(ignored -> module.store().countOlderThan(cutoff));
         handle(module, source, future, count -> {
             if (count <= 0) {
-                source.sendSuccess(() -> Component.literal("没有可删除的审计记录"), false);
+                source.sendSuccess(() -> Component.literal(
+                        module.messages().getColored("audit.purge.none")), false);
                 return;
             }
-            source.sendSuccess(() -> Component.literal(
-                    "将删除 " + count + " 条早于 " + AuditFormat.time(cutoff) + " 的记录"), false);
-            source.sendSuccess(() -> Component.literal(
-                    "执行 /pi audit purge " + (beforeRaw == null ? "" : beforeRaw + " ") + "confirm 确认"), false);
+            source.sendSuccess(() -> Component.literal(module.messages().getColored(
+                    "audit.purge.preview", count, AuditFormat.time(cutoff))), false);
+            source.sendSuccess(() -> Component.literal(module.messages().getColored(
+                    "audit.purge.confirm_hint", beforeRaw == null ? "" : beforeRaw + " ")), false);
         });
         return 1;
     }
@@ -413,9 +416,11 @@ public final class AuditCommands {
                 });
         handle(module, source, future, deleted -> {
             if (deleted <= 0) {
-                source.sendSuccess(() -> Component.literal("没有可删除的审计记录"), false);
+                source.sendSuccess(() -> Component.literal(
+                        module.messages().getColored("audit.purge.none")), false);
             } else {
-                source.sendSuccess(() -> Component.literal("已删除 " + deleted + " 条审计记录"), true);
+                source.sendSuccess(() -> Component.literal(
+                        module.messages().getColored("audit.purge.deleted", deleted)), true);
             }
         });
         return 1;
@@ -424,7 +429,7 @@ public final class AuditCommands {
     private static Long purgeCutoff(AuditModule module, CommandSourceStack source, String beforeRaw) {
         if (beforeRaw != null) {
             try {
-                return AuditFormat.durationStart(beforeRaw);
+                return AuditFormat.durationStart(beforeRaw, module.messages());
             } catch (IllegalArgumentException ex) {
                 source.sendFailure(Component.literal(ex.getMessage()));
                 return null;
@@ -432,15 +437,16 @@ public final class AuditCommands {
         }
         int days = module.retentionDays();
         if (days <= 0) {
-            source.sendFailure(Component.literal("保留期清理未启用，请使用 /pi audit purge <duration> confirm"));
+            source.sendFailure(Component.literal(module.messages().getColored("audit.purge.disabled")));
             return null;
         }
         return System.currentTimeMillis() - days * 86_400_000L;
     }
 
-    private static void preview(CommandSourceStack source, RollbackData data) {
+    private static void preview(AuditModule module, CommandSourceStack source, RollbackData data) {
         AuditRecord record = data.record();
-        String problem = rollbackProblem(record);
+        MessageService messages = module.messages();
+        String problem = rollbackProblem(module, record);
         if (problem != null) {
             source.sendFailure(Component.literal(problem));
             return;
@@ -448,28 +454,30 @@ public final class AuditCommands {
 
         if (isContainerAction(record.action())) {
             if (data.before() == null || data.after() == null) {
-                source.sendFailure(Component.literal("缺少容器快照，无法回滚"));
+                source.sendFailure(Component.literal(messages.getColored("audit.snapshot_missing")));
                 return;
             }
             ServerLevel level = resolveLevel(source, record.world());
             Container container = level == null ? null : containerAt(level, record, true);
             if (container == null) {
-                source.sendFailure(Component.literal("容器未找到或维度未加载"));
+                source.sendFailure(Component.literal(messages.getColored("audit.container_missing")));
                 return;
             }
             boolean matches = AuditFormat.matches(container, data.after(), level.registryAccess());
-            source.sendSuccess(() -> Component.literal("将回滚容器 " + line(record)), false);
-            source.sendSuccess(() -> Component.literal(matches
-                    ? "当前容器与记录 after 一致，可安全回滚"
-                    : "当前容器与记录 after 不一致，需要 confirm force"), false);
-            source.sendSuccess(() -> Component.literal("只恢复容器，不回收玩家物品；存在复制风险，请确认"), false);
-            source.sendSuccess(() -> Component.literal("执行 /pi audit rollback " + record.id()
-                    + " confirm" + (matches ? "" : " force")), false);
+            source.sendSuccess(() -> Component.literal(messages.getColored("audit.preview.container", line(record))), false);
+            source.sendSuccess(() -> Component.literal(messages.getColored(matches
+                    ? "audit.preview.container_match" : "audit.preview.container_mismatch")), false);
+            source.sendSuccess(() -> Component.literal(
+                    messages.getColored("audit.preview.container_warning")), false);
+            source.sendSuccess(() -> Component.literal(messages.getColored(
+                    "audit.preview.container_confirm", record.id(), matches ? "" : " force")), false);
             return;
         }
 
-        source.sendSuccess(() -> Component.literal("将回滚方块 " + line(record)), false);
-        source.sendSuccess(() -> Component.literal("执行 /pi audit rollback " + record.id() + " confirm 确认"), false);
+        source.sendSuccess(() -> Component.literal(
+                messages.getColored("audit.preview.block", line(record))), false);
+        source.sendSuccess(() -> Component.literal(
+                messages.getColored("audit.preview.block_confirm", record.id())), false);
     }
 
     private static void performRollback(AuditModule module, CommandSourceStack source, RollbackData data, boolean force) {
@@ -481,7 +489,7 @@ public final class AuditCommands {
     }
 
     private static void performBlockRollback(AuditModule module, CommandSourceStack source, AuditRecord found) {
-        String problem = rollbackProblem(found);
+        String problem = rollbackProblem(module, found);
         if (problem != null) {
             source.sendFailure(Component.literal(problem));
             return;
@@ -489,22 +497,24 @@ public final class AuditCommands {
         BlockState state = AuditFormat.parseState(found.oldState());
         if (state == null) {
             LOG.warn("rollback #{} failed: cannot parse state {}", found.id(), found.oldState());
-            source.sendFailure(Component.literal("无法解析方块状态，回滚中止"));
+            source.sendFailure(Component.literal(module.messages().getColored("audit.parse_state_failed")));
             return;
         }
         ServerLevel level = resolveLevel(source, found.world());
         if (level == null) {
-            source.sendFailure(Component.literal("维度未加载: " + found.world()));
+            source.sendFailure(Component.literal(
+                    module.messages().getColored("audit.world_not_loaded", found.world())));
             return;
         }
         BlockPos pos = new BlockPos(found.x(), found.y(), found.z());
         if (!level.setBlock(pos, state, 3)) {
-            source.sendFailure(Component.literal("方块写入失败"));
+            source.sendFailure(Component.literal(module.messages().getColored("audit.block_write_failed")));
             return;
         }
         LOG.info("rollback #{} restored {} at {} {} {} {}",
                 found.id(), found.targetId(), found.world(), found.x(), found.y(), found.z());
-        source.sendSuccess(() -> Component.literal("已回滚 #" + found.id() + "（仅方块状态）"), true);
+        source.sendSuccess(() -> Component.literal(
+                module.messages().getColored("audit.rollback.block_done", found.id())), true);
 
         AuditRecord rollback = new AuditRecord(
                 -1L,
@@ -527,35 +537,34 @@ public final class AuditCommands {
 
     private static void performContainerRollback(AuditModule module, CommandSourceStack source, RollbackData data, boolean force) {
         AuditRecord found = data.record();
-        String problem = rollbackProblem(found);
+        String problem = rollbackProblem(module, found);
         if (problem != null) {
             source.sendFailure(Component.literal(problem));
             return;
         }
         if (data.before() == null || data.after() == null) {
-            source.sendFailure(Component.literal("缺少容器快照，无法回滚"));
+            source.sendFailure(Component.literal(module.messages().getColored("audit.snapshot_missing")));
             return;
         }
         ServerLevel level = resolveLevel(source, found.world());
         Container container = level == null ? null : containerAt(level, found, true);
         if (container == null) {
-            source.sendFailure(Component.literal("容器未找到或维度未加载"));
+            source.sendFailure(Component.literal(module.messages().getColored("audit.container_missing")));
             return;
         }
         if (!AuditFormat.matches(container, data.after(), level.registryAccess()) && !force) {
             source.sendFailure(Component.literal(
-                    "容器当前内容与记录 after 不一致；确认后使用 /pi audit rollback "
-                            + found.id() + " confirm force"));
+                    module.messages().getColored("audit.container_mismatch_confirm", found.id())));
             return;
         }
         if (!AuditFormat.restore(container, data.before(), level.registryAccess())) {
-            source.sendFailure(Component.literal("容器尺寸不一致，无法恢复"));
+            source.sendFailure(Component.literal(module.messages().getColored("audit.container_size_mismatch")));
             return;
         }
         LOG.info("container rollback #{} restored {} at {} {} {} {} force={}",
                 found.id(), found.targetId(), found.world(), found.x(), found.y(), found.z(), force);
         source.sendSuccess(() -> Component.literal(
-                "已回滚容器 #" + found.id() + "（只恢复容器，不回收玩家物品）"), true);
+                module.messages().getColored("audit.rollback.container_done", found.id())), true);
 
         AuditRecord rollback = new AuditRecord(
                 -1L,
@@ -582,8 +591,8 @@ public final class AuditCommands {
                 .whenComplete((ignored, error) -> {
                     if (error != null) {
                         LOG.error("rollback #{} write-back failed", originalId, error);
-                        module.scheduler().onServer(() ->
-                                source.sendFailure(Component.literal("回滚记录写入失败: " + rootMessage(error))));
+                        module.scheduler().onServer(() -> source.sendFailure(Component.literal(
+                                module.messages().getColored("audit.rollback.write_failed", rootMessage(error)))));
                     }
                 });
     }
@@ -609,22 +618,26 @@ public final class AuditCommands {
             try {
                 success.accept(future.join());
             } catch (CompletionException ex) {
-                source.sendFailure(Component.literal("操作失败: " + rootMessage(ex)));
+                source.sendFailure(Component.literal(
+                        module.messages().getColored("audit.operation_failed", rootMessage(ex))));
             }
             return;
         }
         future.whenComplete((value, error) -> module.scheduler().onServer(() -> {
             if (error != null) {
-                source.sendFailure(Component.literal("操作失败: " + rootMessage(error)));
+                source.sendFailure(Component.literal(
+                    module.messages().getColored("audit.operation_failed", rootMessage(error))));
             } else {
                 success.accept(value);
             }
         }));
     }
 
-    private static void sendLookup(CommandSourceStack source, AuditQuery query, List<AuditRecord> records) {
+    private static void sendLookup(AuditModule module, CommandSourceStack source, AuditQuery query,
+                                   List<AuditRecord> records) {
         if (records.isEmpty()) {
-            source.sendSuccess(() -> Component.literal("没有匹配的审计记录"), false);
+            source.sendSuccess(() -> Component.literal(
+                    module.messages().getColored("audit.no_records")), false);
             return;
         }
         LOG.info("lookup returned {} records (player={}, action={})",
@@ -637,7 +650,8 @@ public final class AuditCommands {
 
     private static boolean ensureEnabled(AuditModule module, CommandSourceStack source) {
         if (!module.isEnabled()) {
-            source.sendFailure(Component.literal("audit 模块当前不可用"));
+            source.sendFailure(Component.literal(
+                module.messages().getColored("common.module_unavailable", "audit")));
             return false;
         }
         return true;
@@ -651,9 +665,9 @@ public final class AuditCommands {
         return current.getMessage() == null ? current.getClass().getSimpleName() : current.getMessage();
     }
 
-    private static String rollbackProblem(AuditRecord record) {
+    private static String rollbackProblem(AuditModule module, AuditRecord record) {
         if (record.rolledBack()) {
-            return "记录 #" + record.id() + " 已经回滚过";
+            return module.messages().getColored("audit.already_rolled_back", record.id());
         }
         if ("block_break".equals(record.action()) || "block_place".equals(record.action())) {
             return null;
@@ -661,7 +675,7 @@ public final class AuditCommands {
         if (isContainerAction(record.action())) {
             return null;
         }
-        return "仅支持方块与容器记录的回滚";
+        return module.messages().getColored("audit.unsupported_rollback");
     }
 
     private static ServerLevel resolveLevel(CommandSourceStack source, String world) {
@@ -673,7 +687,8 @@ public final class AuditCommands {
         }
     }
 
-    private static AuditQuery parseQuery(CommandSourceStack source, String filter, int pageSize) {
+    private static AuditQuery parseQuery(CommandSourceStack source, String filter, int pageSize,
+                                         MessageService messages) {
         String player = null;
         String action = null;
         Long since = null;
@@ -688,12 +703,12 @@ public final class AuditCommands {
             for (int index = 0; index < tokens.length; index++) {
                 String token = tokens[index];
                 switch (token) {
-                    case "--player" -> player = value(tokens, ++index, token);
-                    case "--action" -> action = value(tokens, ++index, token);
-                    case "--time" -> since = AuditFormat.durationStart(value(tokens, ++index, token));
-                    case "--radius" -> radius = positiveInt(value(tokens, ++index, token), token);
-                    case "--page" -> page = positiveInt(value(tokens, ++index, token), token);
-                    default -> throw new IllegalArgumentException("未知参数: " + token);
+                    case "--player" -> player = value(tokens, ++index, token, messages);
+                    case "--action" -> action = value(tokens, ++index, token, messages);
+                    case "--time" -> since = AuditFormat.durationStart(value(tokens, ++index, token, messages), messages);
+                    case "--radius" -> radius = positiveInt(value(tokens, ++index, token, messages), token, messages);
+                    case "--page" -> page = positiveInt(value(tokens, ++index, token, messages), token, messages);
+                    default -> throw new IllegalArgumentException(messages.getColored("audit.unknown_arg", token));
                 }
             }
         }
@@ -701,7 +716,7 @@ public final class AuditCommands {
         if (radius != null) {
             ServerPlayer playerSource = source.getPlayer();
             if (playerSource == null) {
-                throw new IllegalArgumentException("--radius 需要玩家执行");
+                throw new IllegalArgumentException(messages.getColored("audit.radius_need_player"));
             }
             world = playerSource.serverLevel().dimension().location().toString();
             centerX = playerSource.blockPosition().getX();
@@ -711,14 +726,14 @@ public final class AuditCommands {
         return new AuditQuery(player, action, since, world, centerX, centerZ, radius, page, pageSize);
     }
 
-    private static String value(String[] tokens, int index, String flag) {
+    private static String value(String[] tokens, int index, String flag, MessageService messages) {
         if (index >= tokens.length) {
-            throw new IllegalArgumentException(flag + " 缺少参数");
+            throw new IllegalArgumentException(messages.getColored("audit.arg_missing", flag));
         }
         return tokens[index];
     }
 
-    private static int positiveInt(String raw, String flag) {
+    private static int positiveInt(String raw, String flag, MessageService messages) {
         try {
             int value = Integer.parseInt(raw);
             if (value <= 0) {
@@ -726,7 +741,7 @@ public final class AuditCommands {
             }
             return value;
         } catch (NumberFormatException ex) {
-            throw new IllegalArgumentException(flag + " 需要正整数");
+            throw new IllegalArgumentException(messages.getColored("audit.arg_positive", flag));
         }
     }
 

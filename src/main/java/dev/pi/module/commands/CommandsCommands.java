@@ -106,7 +106,7 @@ public final class CommandsCommands {
                                 StringArgumentType.getString(ctx, "player")))));
         commands.add(Commands.literal("tptoggle")
                 .executes(ctx -> {
-                    ServerPlayer player = player(source(ctx));
+                    ServerPlayer player = player(module, source(ctx));
                     return player == null ? 0 : (module.toggleTpa(player) ? 1 : 1);
                 }));
         commands.add(Commands.literal("back")
@@ -132,7 +132,7 @@ public final class CommandsCommands {
                                 StringArgumentType.getString(ctx, "player")))));
         commands.add(Commands.literal("afk")
                 .executes(ctx -> {
-                    ServerPlayer player = player(source(ctx));
+                    ServerPlayer player = player(module, source(ctx));
                     return player == null ? 0 : (module.toggleAfk(player) ? 1 : 1);
                 }));
         commands.add(Commands.literal("ping")
@@ -223,17 +223,17 @@ public final class CommandsCommands {
         return ctx.getSource();
     }
 
-    private static ServerPlayer player(CommandSourceStack source) {
+    private static ServerPlayer player(CommandsModule module, CommandSourceStack source) {
         ServerPlayer player = CommandsUtil.player(source);
         if (player == null) {
-            CommandsUtil.fail(source, "该命令需要玩家执行");
+            CommandsUtil.fail(source, module.messages().getColored("common.player_only"));
         }
         return player;
     }
 
     private static boolean ready(CommandsModule module, CommandSourceStack source) {
         if (!module.ready().isDone()) {
-            CommandsUtil.fail(source, "数据加载中，请稍后重试");
+            CommandsUtil.fail(source, module.messages().getColored("commands.data_loading"));
             return false;
         }
         return true;
@@ -241,22 +241,22 @@ public final class CommandsCommands {
 
     private static int setHome(CommandsModule module, CommandSourceStack source, String rawName) {
         if (!module.settings().homesEnabled()) {
-            CommandsUtil.fail(source, "家功能已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.homes.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null || !ready(module, source)) {
             return 0;
         }
         String name = rawName.toLowerCase(Locale.ROOT);
         if (!name.matches("[a-z0-9_-]{1,16}")) {
-            CommandsUtil.fail(source, "家名称只能包含字母、数字、_、-，最长 16 字符");
+            CommandsUtil.fail(source, module.messages().getColored("commands.homes.name_invalid"));
             return 0;
         }
         int limit = source.hasPermission(2) ? 100 : module.settings().defaultHomeLimit();
         if (module.store().home(player.getUUID(), name).isEmpty()
                 && module.store().homeCount(player.getUUID()) >= limit) {
-            CommandsUtil.fail(source, "家数量已达上限: " + limit);
+            CommandsUtil.fail(source, module.messages().getColored("commands.homes.limit", limit));
             return 0;
         }
         module.store().setHome(player.getUUID(), new CommandsStore.Home(
@@ -264,16 +264,16 @@ public final class CommandsCommands {
                 player.serverLevel().dimension().location().toString(),
                 player.getX(), player.getY(), player.getZ(),
                 player.getYRot(), player.getXRot()));
-        CommandsUtil.success(source, "已设置家: " + name);
+        CommandsUtil.success(source, module.messages().getColored("commands.homes.set", name));
         return 1;
     }
 
     private static int home(CommandsModule module, CommandSourceStack source, String rawName) {
         if (!module.settings().homesEnabled()) {
-            CommandsUtil.fail(source, "家功能已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.homes.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null || !ready(module, source)) {
             return 0;
         }
@@ -286,14 +286,14 @@ public final class CommandsCommands {
             } else {
                 List<CommandsStore.Home> all = module.store().homes(player.getUUID());
                 if (all.isEmpty()) {
-                    CommandsUtil.fail(source, "你没有设置家");
+                    CommandsUtil.fail(source, module.messages().getColored("commands.homes.none"));
                     return 0;
                 }
                 if (all.size() == 1) {
                     home = Optional.of(all.get(0));
                 } else {
-                    CommandsUtil.fail(source, "你有多个家，请指定: "
-                            + String.join(", ", all.stream().map(CommandsStore.Home::name).toList()));
+                    CommandsUtil.fail(source, module.messages().getColored("commands.homes.multiple",
+                            String.join(", ", all.stream().map(CommandsStore.Home::name).toList())));
                     return 0;
                 }
             }
@@ -301,17 +301,17 @@ public final class CommandsCommands {
             home = module.store().home(player.getUUID(), rawName.toLowerCase(Locale.ROOT));
         }
         if (home.isEmpty()) {
-            CommandsUtil.fail(source, "没有这个家: " + rawName);
+            CommandsUtil.fail(source, module.messages().getColored("commands.homes.not_found", rawName));
             return 0;
         }
         CommandsStore.Home value = home.get();
         ServerLevel level = CommandsUtil.level(source, value.world());
         if (level == null) {
-            CommandsUtil.fail(source, "维度未加载: " + value.world());
+            CommandsUtil.fail(source, module.messages().getColored("commands.world_not_loaded", value.world()));
             return 0;
         }
         if (!module.settings().homesCrossWorld() && !CommandsUtil.sameLevel(player, level)) {
-            CommandsUtil.fail(source, "跨世界回家已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.homes.cross_world_disabled"));
             return 0;
         }
         module.teleport().request(player, level, value.x(), value.y(), value.z(), value.yaw(), value.pitch(),
@@ -321,47 +321,49 @@ public final class CommandsCommands {
 
     private static int delHome(CommandsModule module, CommandSourceStack source, String rawName) {
         if (!module.settings().homesEnabled()) {
-            CommandsUtil.fail(source, "家功能已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.homes.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null || !ready(module, source)) {
             return 0;
         }
         String name = rawName.toLowerCase(Locale.ROOT);
         if (module.store().home(player.getUUID(), name).isEmpty()) {
-            CommandsUtil.fail(source, "没有这个家: " + rawName);
+            CommandsUtil.fail(source, module.messages().getColored("commands.homes.not_found", rawName));
             return 0;
         }
         module.store().deleteHome(player.getUUID(), name);
-        CommandsUtil.success(source, "已删除家: " + name);
+        CommandsUtil.success(source, module.messages().getColored("commands.homes.deleted", name));
         return 1;
     }
 
     private static int listHomes(CommandsModule module, CommandSourceStack source, String targetName) {
         if (!module.settings().homesEnabled()) {
-            CommandsUtil.fail(source, "家功能已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.homes.disabled"));
             return 0;
         }
-        ServerPlayer self = player(source);
+        ServerPlayer self = player(module, source);
         if (self == null || !ready(module, source)) {
             return 0;
         }
         ServerPlayer target = targetName == null ? self : CommandsUtil.online(source, targetName);
         if (target == null) {
-            CommandsUtil.fail(source, "玩家不在线: " + targetName);
+            CommandsUtil.fail(source, module.messages().getColored("common.player_offline", targetName));
             return 0;
         }
         if (target != self && !source.hasPermission(2)) {
-            CommandsUtil.fail(source, "没有权限查看他人的家");
+            CommandsUtil.fail(source, module.messages().getColored("commands.homes.others_no_permission"));
             return 0;
         }
         List<CommandsStore.Home> homes = module.store().homes(target.getUUID());
         if (homes.isEmpty()) {
-            CommandsUtil.success(source, target.getGameProfile().getName() + " 没有设置家");
+            CommandsUtil.success(source, module.messages().getColored("commands.homes.target_none",
+                    target.getGameProfile().getName()));
             return 1;
         }
-        CommandsUtil.success(source, target.getGameProfile().getName() + " 的家 (" + homes.size() + "):");
+        CommandsUtil.success(source, module.messages().getColored("commands.homes.target_list",
+                target.getGameProfile().getName(), homes.size()));
         for (CommandsStore.Home home : homes) {
             CommandsUtil.success(source, "- " + home.name() + " @ " + home.world());
         }
@@ -370,32 +372,32 @@ public final class CommandsCommands {
 
     private static int warp(CommandsModule module, CommandSourceStack source, String rawName) {
         if (!module.settings().warpsEnabled()) {
-            CommandsUtil.fail(source, "传送点功能已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.warps.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null || !ready(module, source)) {
             return 0;
         }
         Optional<CommandsStore.Warp> warp = module.store().warp(rawName.toLowerCase(Locale.ROOT));
         if (warp.isEmpty()) {
-            CommandsUtil.fail(source, "没有这个传送点: " + rawName);
+            CommandsUtil.fail(source, module.messages().getColored("commands.warps.not_found", rawName));
             return 0;
         }
         CommandsStore.Warp value = warp.get();
         if (value.permission() != null && !source.hasPermission(2)
                 && !source.getServer().getPlayerList().getPlayer(player.getUUID())
                 .hasPermissions(2)) {
-            CommandsUtil.fail(source, "没有权限使用该传送点");
+            CommandsUtil.fail(source, module.messages().getColored("commands.warps.no_permission"));
             return 0;
         }
         ServerLevel level = CommandsUtil.level(source, value.world());
         if (level == null) {
-            CommandsUtil.fail(source, "维度未加载: " + value.world());
+            CommandsUtil.fail(source, module.messages().getColored("commands.world_not_loaded", value.world()));
             return 0;
         }
         if (!module.settings().warpsCrossWorld() && !CommandsUtil.sameLevel(player, level)) {
-            CommandsUtil.fail(source, "跨世界传送点已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.warps.cross_world_disabled"));
             return 0;
         }
         module.teleport().request(player, level, value.x(), value.y(), value.z(), value.yaw(), value.pitch(),
@@ -405,7 +407,7 @@ public final class CommandsCommands {
 
     private static int listWarps(CommandsModule module, CommandSourceStack source) {
         if (!module.settings().warpsEnabled()) {
-            CommandsUtil.fail(source, "传送点功能已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.warps.disabled"));
             return 0;
         }
         if (!ready(module, source)) {
@@ -413,10 +415,10 @@ public final class CommandsCommands {
         }
         List<CommandsStore.Warp> warps = module.store().warps();
         if (warps.isEmpty()) {
-            CommandsUtil.success(source, "没有可用传送点");
+            CommandsUtil.success(source, module.messages().getColored("commands.warps.none"));
             return 1;
         }
-        CommandsUtil.success(source, "传送点 (" + warps.size() + "):");
+        CommandsUtil.success(source, module.messages().getColored("commands.warps.list", warps.size()));
         for (CommandsStore.Warp warp : warps) {
             CommandsUtil.success(source, "- " + warp.name() + " @ " + warp.world());
         }
@@ -424,13 +426,13 @@ public final class CommandsCommands {
     }
 
     private static int setWarp(CommandsModule module, CommandSourceStack source, String rawName) {
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null || !ready(module, source)) {
             return 0;
         }
         String name = rawName.toLowerCase(Locale.ROOT);
         if (!name.matches("[a-z0-9_-]{1,32}")) {
-            CommandsUtil.fail(source, "传送点名称只能包含字母、数字、_、-，最长 32 字符");
+            CommandsUtil.fail(source, module.messages().getColored("commands.warps.name_invalid"));
             return 0;
         }
         module.store().setWarp(new CommandsStore.Warp(
@@ -438,7 +440,7 @@ public final class CommandsCommands {
                 player.serverLevel().dimension().location().toString(),
                 player.getX(), player.getY(), player.getZ(),
                 player.getYRot(), player.getXRot(), null), player.getUUID());
-        CommandsUtil.success(source, "已设置传送点: " + name);
+        CommandsUtil.success(source, module.messages().getColored("commands.warps.set", name));
         return 1;
     }
 
@@ -448,20 +450,20 @@ public final class CommandsCommands {
         }
         String name = rawName.toLowerCase(Locale.ROOT);
         if (module.store().warp(name).isEmpty()) {
-            CommandsUtil.fail(source, "没有这个传送点: " + rawName);
+            CommandsUtil.fail(source, module.messages().getColored("commands.warps.not_found", rawName));
             return 0;
         }
         module.store().deleteWarp(name);
-        CommandsUtil.success(source, "已删除传送点: " + name);
+        CommandsUtil.success(source, module.messages().getColored("commands.warps.deleted", name));
         return 1;
     }
 
     private static int spawn(CommandsModule module, CommandSourceStack source) {
         if (!module.settings().spawnEnabled()) {
-            CommandsUtil.fail(source, "出生点传送已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.spawn.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
@@ -474,20 +476,20 @@ public final class CommandsCommands {
 
     private static int tpa(CommandsModule module, CommandSourceStack source, String targetName, boolean here) {
         if (!module.settings().tpaEnabled()) {
-            CommandsUtil.fail(source, "传送请求功能已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.tpa.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
         ServerPlayer target = CommandsUtil.online(source, targetName);
         if (target == null) {
-            CommandsUtil.fail(source, "玩家不在线: " + targetName);
+            CommandsUtil.fail(source, module.messages().getColored("common.player_offline", targetName));
             return 0;
         }
         if (target == player) {
-            CommandsUtil.fail(source, "不能向自己发送传送请求");
+            CommandsUtil.fail(source, module.messages().getColored("commands.tpa.self"));
             return 0;
         }
         module.requestTpa(player, target, here);
@@ -495,7 +497,7 @@ public final class CommandsCommands {
     }
 
     private static int tpaAccept(CommandsModule module, CommandSourceStack source, String expectedFrom) {
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
@@ -504,7 +506,7 @@ public final class CommandsCommands {
     }
 
     private static int tpaDeny(CommandsModule module, CommandSourceStack source, String expectedFrom) {
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
@@ -514,22 +516,22 @@ public final class CommandsCommands {
 
     private static int back(CommandsModule module, CommandSourceStack source) {
         if (!module.settings().backEnabled()) {
-            CommandsUtil.fail(source, "返回功能已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.back.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null || !ready(module, source)) {
             return 0;
         }
         Optional<CommandsStore.Back> back = module.store().back(player.getUUID());
         if (back.isEmpty()) {
-            CommandsUtil.fail(source, "没有可返回的位置");
+            CommandsUtil.fail(source, module.messages().getColored("commands.back.none"));
             return 0;
         }
         CommandsStore.Back value = back.get();
         ServerLevel level = CommandsUtil.level(source, value.world());
         if (level == null) {
-            CommandsUtil.fail(source, "维度未加载: " + value.world());
+            CommandsUtil.fail(source, module.messages().getColored("commands.world_not_loaded", value.world()));
             return 0;
         }
         module.teleport().request(player, level, value.x(), value.y(), value.z(), value.yaw(), value.pitch(),
@@ -539,10 +541,10 @@ public final class CommandsCommands {
 
     private static int rtp(CommandsModule module, CommandSourceStack source) {
         if (!module.settings().rtpEnabled()) {
-            CommandsUtil.fail(source, "随机传送已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.rtp.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
@@ -550,7 +552,7 @@ public final class CommandsCommands {
                 player.getX(), player.getZ(),
                 module.settings().rtpMinRange(), module.settings().rtpMaxRange());
         if (pos == null) {
-            CommandsUtil.fail(source, "附近没有已加载的安全位置；请稍后重试，或先预生成区块");
+            CommandsUtil.fail(source, module.messages().getColored("commands.rtp.no_safe"));
             return 0;
         }
         module.teleport().request(player, player.serverLevel(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
@@ -560,17 +562,17 @@ public final class CommandsCommands {
 
     private static int top(CommandsModule module, CommandSourceStack source) {
         if (!module.settings().topEnabled()) {
-            CommandsUtil.fail(source, "top 命令已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.top.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
         BlockPos pos = CommandsUtil.safeTop(player.serverLevel(),
                 player.blockPosition().getX(), player.blockPosition().getZ());
         if (pos == null) {
-            CommandsUtil.fail(source, "上方没有安全位置");
+            CommandsUtil.fail(source, module.messages().getColored("commands.top.none"));
             return 0;
         }
         module.teleport().request(player, player.serverLevel(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
@@ -580,16 +582,16 @@ public final class CommandsCommands {
 
     private static int jump(CommandsModule module, CommandSourceStack source) {
         if (!module.settings().jumpEnabled()) {
-            CommandsUtil.fail(source, "jump 命令已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.jump.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
         BlockPos pos = CommandsUtil.jumpTarget(player);
         if (pos == null) {
-            CommandsUtil.fail(source, "没有找到可站立的位置");
+            CommandsUtil.fail(source, module.messages().getColored("commands.jump.none"));
             return 0;
         }
         module.teleport().request(player, player.serverLevel(), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
@@ -598,18 +600,21 @@ public final class CommandsCommands {
     }
 
     private static int whois(CommandsModule module, CommandSourceStack source, String targetName) {
-        ServerPlayer player = targetName == null ? player(source) : CommandsUtil.online(source, targetName);
+        ServerPlayer player = targetName == null ? player(module, source) : CommandsUtil.online(source, targetName);
         if (player == null) {
             if (targetName != null) {
-                CommandsUtil.fail(source, "玩家不在线: " + targetName);
+                CommandsUtil.fail(source, module.messages().getColored("common.player_offline", targetName));
             }
             return 0;
         }
         CommandsUtil.success(source, player.getGameProfile().getName() + " (" + player.getUUID() + ")");
-        CommandsUtil.success(source, "维度: " + player.serverLevel().dimension().location());
-        CommandsUtil.success(source, "位置: " + player.getBlockX() + ", " + player.getBlockY() + ", " + player.getBlockZ());
-        CommandsUtil.success(source, "生命: " + String.format("%.1f/%.1f", player.getHealth(), player.getMaxHealth())
-                + "  延迟: " + player.connection.latency() + "ms");
+        CommandsUtil.success(source, module.messages().getColored("commands.whois.dimension",
+                player.serverLevel().dimension().location()));
+        CommandsUtil.success(source, module.messages().getColored("commands.whois.position",
+                player.getBlockX() + ", " + player.getBlockY() + ", " + player.getBlockZ()));
+        CommandsUtil.success(source, module.messages().getColored("commands.whois.status",
+                String.format("%.1f/%.1f", player.getHealth(), player.getMaxHealth()),
+                player.connection.latency()));
         return 1;
     }
 
@@ -621,57 +626,59 @@ public final class CommandsCommands {
         UUID uuid = online != null ? online.getUUID()
                 : source.getServer().getProfileCache().get(targetName).map(GameProfile::getId).orElse(null);
         if (uuid == null) {
-            CommandsUtil.fail(source, "未知玩家: " + targetName);
+            CommandsUtil.fail(source, module.messages().getColored("common.unknown_player", targetName));
             return 0;
         }
         Optional<CommandsStore.Seen> seen = module.store().seen(uuid);
         String name = online != null ? online.getGameProfile().getName() : targetName;
         if (seen.isEmpty()) {
-            CommandsUtil.success(source, name + " 没有记录");
+            CommandsUtil.success(source, module.messages().getColored("commands.seen.none", name));
             return 1;
         }
         CommandsStore.Seen value = seen.get();
-        CommandsUtil.success(source, name + " 最后在线: " + CommandsUtil.time(value.lastSeen()));
-        CommandsUtil.success(source, "最后登录: " + CommandsUtil.time(value.lastLogin())
-                + "  最后登出: " + CommandsUtil.time(value.lastLogout()));
+        CommandsUtil.success(source, module.messages().getColored("commands.seen.last",
+                name, CommandsUtil.time(value.lastSeen(), module.messages().getColored("commands.time.never"))));
+        CommandsUtil.success(source, module.messages().getColored("commands.seen.login_logout",
+                CommandsUtil.time(value.lastLogin(), module.messages().getColored("commands.time.never")),
+                CommandsUtil.time(value.lastLogout(), module.messages().getColored("commands.time.never"))));
         return 1;
     }
 
     private static int ping(CommandsModule module, CommandSourceStack source, String targetName) {
-        ServerPlayer target = targetName == null ? player(source) : CommandsUtil.online(source, targetName);
+        ServerPlayer target = targetName == null ? player(module, source) : CommandsUtil.online(source, targetName);
         if (target == null) {
             if (targetName != null) {
-                CommandsUtil.fail(source, "玩家不在线: " + targetName);
+                CommandsUtil.fail(source, module.messages().getColored("common.player_offline", targetName));
             }
             return 0;
         }
-        CommandsUtil.success(source, target.getGameProfile().getName()
-                + " 延迟: " + target.connection.latency() + "ms");
+        CommandsUtil.success(source, module.messages().getColored("commands.ping",
+                target.getGameProfile().getName(), target.connection.latency()));
         return 1;
     }
 
     private static int trash(CommandsModule module, CommandSourceStack source) {
         if (!module.settings().utilityTrash()) {
-            CommandsUtil.fail(source, "垃圾桶已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.trash.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
         SimpleContainer container = new SimpleContainer(27);
         player.openMenu(new SimpleMenuProvider(
                 (id, inv, p) -> ChestMenu.threeRows(id, inv, container),
-                Component.literal("垃圾桶")));
+                Component.literal(module.messages().getColored("commands.trash.title"))));
         return 1;
     }
 
     private static int workbench(CommandsModule module, CommandSourceStack source) {
         if (!module.settings().utilityWorkbench()) {
-            CommandsUtil.fail(source, "工作台已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.workbench.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
@@ -683,16 +690,16 @@ public final class CommandsCommands {
 
     private static int hat(CommandsModule module, CommandSourceStack source) {
         if (!module.settings().utilityHat()) {
-            CommandsUtil.fail(source, "hat 已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.hat.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
         ItemStack hand = player.getMainHandItem().copy();
         if (hand.isEmpty()) {
-            CommandsUtil.fail(source, "主手没有物品");
+            CommandsUtil.fail(source, module.messages().getColored("commands.hand_empty"));
             return 0;
         }
         ItemStack oldHelmet = player.getItemBySlot(EquipmentSlot.HEAD).copy();
@@ -702,36 +709,36 @@ public final class CommandsCommands {
         } else {
             player.setItemInHand(InteractionHand.MAIN_HAND, oldHelmet);
         }
-        CommandsUtil.success(source, "已换上帽子");
+        CommandsUtil.success(source, module.messages().getColored("commands.hat.done"));
         return 1;
     }
 
     private static int more(CommandsModule module, CommandSourceStack source) {
         if (!module.settings().utilityMore()) {
-            CommandsUtil.fail(source, "more 已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.more.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
         ItemStack stack = player.getMainHandItem();
         if (stack.isEmpty()) {
-            CommandsUtil.fail(source, "主手没有物品");
+            CommandsUtil.fail(source, module.messages().getColored("commands.hand_empty"));
             return 0;
         }
         stack.setCount(stack.getMaxStackSize());
         player.getInventory().setChanged();
-        CommandsUtil.success(source, "已补满主手物品");
+        CommandsUtil.success(source, module.messages().getColored("commands.more.done"));
         return 1;
     }
 
     private static int repair(CommandsModule module, CommandSourceStack source, boolean all) {
         if (!module.settings().utilityRepair()) {
-            CommandsUtil.fail(source, "repair 已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.repair.disabled"));
             return 0;
         }
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
@@ -745,10 +752,10 @@ public final class CommandsCommands {
         }
         player.getInventory().setChanged();
         if (repaired == 0) {
-            CommandsUtil.fail(source, "没有需要修复的物品");
+            CommandsUtil.fail(source, module.messages().getColored("commands.repair.none"));
             return 0;
         }
-        CommandsUtil.success(source, "已修复 " + repaired + " 件物品");
+        CommandsUtil.success(source, module.messages().getColored("commands.repair.done", repaired));
         return 1;
     }
 
@@ -761,13 +768,13 @@ public final class CommandsCommands {
     }
 
     private static int tppos(CommandsModule module, CommandSourceStack source, String rawArgs) {
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
         String[] parts = rawArgs.trim().split("\\s+");
         if (parts.length < 3 || parts.length > 6) {
-            CommandsUtil.fail(source, "用法: /tppos <x> <y> <z> [yaw] [pitch] [world]");
+            CommandsUtil.fail(source, module.messages().getColored("commands.tppos.usage"));
             return 0;
         }
         try {
@@ -778,40 +785,41 @@ public final class CommandsCommands {
             float pitch = parts.length >= 5 ? Float.parseFloat(parts[4]) : player.getXRot();
             ServerLevel level = parts.length >= 6 ? CommandsUtil.level(source, parts[5]) : player.serverLevel();
             if (level == null) {
-                CommandsUtil.fail(source, "维度不存在: " + parts[5]);
+                CommandsUtil.fail(source, module.messages().getColored("commands.world_not_found", parts[5]));
                 return 0;
             }
             module.teleport().request(player, level, x, y, z, yaw, pitch, "tppos", 0, 0, true);
             return 1;
         } catch (NumberFormatException ex) {
-            CommandsUtil.fail(source, "坐标或角度格式错误");
+            CommandsUtil.fail(source, module.messages().getColored("commands.tppos.invalid"));
             return 0;
         }
     }
 
     private static int tphere(CommandsModule module, CommandSourceStack source, String targetName) {
-        ServerPlayer player = player(source);
+        ServerPlayer player = player(module, source);
         if (player == null) {
             return 0;
         }
         ServerPlayer target = CommandsUtil.online(source, targetName);
         if (target == null) {
-            CommandsUtil.fail(source, "玩家不在线: " + targetName);
+            CommandsUtil.fail(source, module.messages().getColored("common.player_offline", targetName));
             return 0;
         }
         module.teleport().request(target, player.serverLevel(),
                 player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(),
                 "tphere", 0, 0, true);
-        CommandsUtil.success(source, "已将 " + target.getGameProfile().getName() + " 传送到你这里");
+        CommandsUtil.success(source, module.messages().getColored("commands.tphere.done",
+                target.getGameProfile().getName()));
         return 1;
     }
 
     private static int fly(CommandsModule module, CommandSourceStack source, String targetName) {
         if (!module.settings().flyEnabled()) {
-            CommandsUtil.fail(source, "fly 已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.fly.disabled"));
             return 0;
         }
-        ServerPlayer target = adminTarget(source, targetName);
+        ServerPlayer target = adminTarget(module, source, targetName);
         if (target == null) {
             return 0;
         }
@@ -821,74 +829,79 @@ public final class CommandsCommands {
             target.getAbilities().flying = false;
         }
         target.onUpdateAbilities();
-        CommandsUtil.success(source, (enable ? "已开启 " : "已关闭 ") + target.getGameProfile().getName() + " 的飞行");
+        CommandsUtil.success(source, module.messages().getColored(
+                enable ? "commands.fly.on" : "commands.fly.off", target.getGameProfile().getName()));
         return 1;
     }
 
     private static int god(CommandsModule module, CommandSourceStack source, String targetName) {
         if (!module.settings().godEnabled()) {
-            CommandsUtil.fail(source, "god 已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.god.disabled"));
             return 0;
         }
-        ServerPlayer target = adminTarget(source, targetName);
+        ServerPlayer target = adminTarget(module, source, targetName);
         if (target == null) {
             return 0;
         }
         boolean enable = !target.isInvulnerable();
         target.setInvulnerable(enable);
-        CommandsUtil.success(source, (enable ? "已开启 " : "已关闭 ") + target.getGameProfile().getName() + " 的无敌");
+        CommandsUtil.success(source, module.messages().getColored(
+                enable ? "commands.god.on" : "commands.god.off", target.getGameProfile().getName()));
         return 1;
     }
 
     private static int heal(CommandsModule module, CommandSourceStack source, String targetName) {
         if (!module.settings().healEnabled()) {
-            CommandsUtil.fail(source, "heal 已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.heal.disabled"));
             return 0;
         }
-        ServerPlayer target = adminTarget(source, targetName);
+        ServerPlayer target = adminTarget(module, source, targetName);
         if (target == null) {
             return 0;
         }
         target.setHealth(target.getMaxHealth());
         target.clearFire();
-        CommandsUtil.success(source, "已治疗 " + target.getGameProfile().getName());
+        CommandsUtil.success(source, module.messages().getColored("commands.heal.done",
+                target.getGameProfile().getName()));
         return 1;
     }
 
     private static int feed(CommandsModule module, CommandSourceStack source, String targetName) {
         if (!module.settings().feedEnabled()) {
-            CommandsUtil.fail(source, "feed 已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.feed.disabled"));
             return 0;
         }
-        ServerPlayer target = adminTarget(source, targetName);
+        ServerPlayer target = adminTarget(module, source, targetName);
         if (target == null) {
             return 0;
         }
         target.getFoodData().setFoodLevel(20);
         target.getFoodData().setSaturation(5.0F);
-        CommandsUtil.success(source, "已喂饱 " + target.getGameProfile().getName());
+        CommandsUtil.success(source, module.messages().getColored("commands.feed.done",
+                target.getGameProfile().getName()));
         return 1;
     }
 
     private static int speed(CommandsModule module, CommandSourceStack source,
                              boolean flying, int value, String targetName) {
         if (!module.settings().speedEnabled()) {
-            CommandsUtil.fail(source, "speed 已禁用");
+            CommandsUtil.fail(source, module.messages().getColored("commands.speed.disabled"));
             return 0;
         }
-        ServerPlayer target = adminTarget(source, targetName);
+        ServerPlayer target = adminTarget(module, source, targetName);
         if (target == null) {
             return 0;
         }
         var attribute = target.getAttribute(flying ? Attributes.FLYING_SPEED : Attributes.MOVEMENT_SPEED);
         if (attribute == null) {
-            CommandsUtil.fail(source, "无法设置速度");
+            CommandsUtil.fail(source, module.messages().getColored("commands.speed.failed"));
             return 0;
         }
         attribute.setBaseValue((flying ? 0.05 : 0.1) * value);
         target.onUpdateAbilities();
-        CommandsUtil.success(source, "已设置 " + target.getGameProfile().getName()
-                + " 的" + (flying ? "飞行" : "行走") + "速度为 " + value);
+        CommandsUtil.success(source, module.messages().getColored("commands.speed.set",
+                target.getGameProfile().getName(),
+                module.messages().getColored(flying ? "commands.speed.flying" : "commands.speed.walking"), value));
         return 1;
     }
 
@@ -938,13 +951,13 @@ public final class CommandsCommands {
         return builder.buildFuture();
     }
 
-    private static ServerPlayer adminTarget(CommandSourceStack source, String targetName) {
+    private static ServerPlayer adminTarget(CommandsModule module, CommandSourceStack source, String targetName) {
         if (targetName == null) {
-            return player(source);
+            return player(module, source);
         }
         ServerPlayer target = CommandsUtil.online(source, targetName);
         if (target == null) {
-            CommandsUtil.fail(source, "玩家不在线: " + targetName);
+            CommandsUtil.fail(source, module.messages().getColored("common.player_offline", targetName));
         }
         return target;
     }

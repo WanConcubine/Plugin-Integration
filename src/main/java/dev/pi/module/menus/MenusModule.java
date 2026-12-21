@@ -56,6 +56,10 @@ public final class MenusModule implements PiModule, MenuItemService {
         return "menus";
     }
 
+    public dev.pi.api.message.MessageService messages() {
+        return ctx.messages();
+    }
+
     @Override
     public void onRegister(ModuleContext ctx) {
         this.ctx = ctx;
@@ -119,16 +123,16 @@ public final class MenusModule implements PiModule, MenuItemService {
 
     public boolean openMenu(ServerPlayer player, String menuId, String source) {
         if (!enabled) {
-            player.displayClientMessage(Component.literal("menus 模块当前不可用"), false);
+            player.displayClientMessage(msg("common.module_unavailable", "menus"), false);
             return false;
         }
         MenuDefinition definition = menus.get(menuId.toLowerCase(Locale.ROOT));
         if (definition == null) {
-            player.displayClientMessage(Component.literal("菜单不存在: " + menuId), false);
+            player.displayClientMessage(msg("menus.not_found", menuId), false);
             return false;
         }
         if (!hasPermission(player, definition.permission())) {
-            player.displayClientMessage(Component.literal("没有权限打开该菜单"), false);
+            player.displayClientMessage(msg("menus.no_permission"), false);
             return false;
         }
         PiMenuOpenEvent event = new PiMenuOpenEvent(player.getUUID(), definition.id(), source);
@@ -233,8 +237,8 @@ public final class MenusModule implements PiModule, MenuItemService {
 
     private ItemStack disabledItem() {
         ItemStack stack = new ItemStack(Items.BARRIER);
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal("§c不可用"));
-        stack.set(DataComponents.LORE, new ItemLore(List.of(Component.literal("§7条件不满足"))));
+        stack.set(DataComponents.CUSTOM_NAME, msg("menus.disabled.name"));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(msg("menus.disabled.lore"))));
         return stack;
     }
 
@@ -386,25 +390,30 @@ public final class MenusModule implements PiModule, MenuItemService {
 
     public boolean giveMenuItem(ServerPlayer player) {
         if (!enabled) {
-            player.displayClientMessage(Component.literal("menus 模块当前不可用"), false);
+            player.displayClientMessage(msg("common.module_unavailable", "menus"), false);
             return false;
         }
         if (!trigger.enabled()) {
-            player.displayClientMessage(Component.literal("菜单物品未启用"), false);
+            player.displayClientMessage(msg("menus.item.disabled"), false);
             return false;
         }
         if (hasMenuItem(player)) {
-            player.displayClientMessage(Component.literal("背包中已有菜单物品，无需重复获取"), false);
+            player.displayClientMessage(msg("menus.item.already_have"), false);
             return false;
         }
         ItemStack stack = createTriggerStack(player);
         if (stack == null || !player.getInventory().add(stack)) {
-            player.displayClientMessage(Component.literal("背包已满，无法获取菜单物品"), false);
+            player.displayClientMessage(msg("menus.item.inventory_full"), false);
             return false;
         }
         player.getInventory().setChanged();
-        player.displayClientMessage(Component.literal("已获得菜单物品"), false);
+        player.displayClientMessage(msg("menus.item.got"), false);
         return true;
+    }
+
+    private Component msg(String key, Object... args) {
+        ModuleContext current = ctx;
+        return Component.literal(current == null ? key : current.messages().getColored(key, args));
     }
 
     void clearPlayerState(UUID player) {

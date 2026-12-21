@@ -31,12 +31,16 @@ public final class EconomyModule implements PiModule {
         return "economy";
     }
 
+    public dev.pi.api.message.MessageService messages() {
+        return ctx.messages();
+    }
+
     @Override
     public void onRegister(ModuleContext ctx) {
         this.ctx = ctx;
         this.settings = EconomySettings.from(ctx.config());
-        this.store = new EconomyStore(ctx.storage().namespace("economy"));
-        this.service = new VirtualEconomyService(settings, store);
+        this.store = new EconomyStore(ctx.storage().namespace("economy"), ctx.messages());
+        this.service = new VirtualEconomyService(settings, store, ctx.messages());
         for (var command : EconomyCommands.build(this)) {
             ctx.commands().register(this, command, Set.of());
         }
@@ -47,8 +51,8 @@ public final class EconomyModule implements PiModule {
     public void onEnable(ModuleContext ctx) {
         this.ctx = ctx;
         this.settings = EconomySettings.from(ctx.config());
-        this.store = new EconomyStore(ctx.storage().namespace("economy"));
-        this.service = new VirtualEconomyService(settings, store);
+        this.store = new EconomyStore(ctx.storage().namespace("economy"), ctx.messages());
+        this.service = new VirtualEconomyService(settings, store, ctx.messages());
         if (!settings.provider().equals("auto") && !settings.provider().equals("virtual")) {
             ctx.logger().warn("economy provider '{}' is not available in v1; using virtual", settings.provider());
         }
@@ -73,7 +77,7 @@ public final class EconomyModule implements PiModule {
     public void reloadConfig(ModuleContext ctx) {
         EconomySettings newSettings = EconomySettings.from(ctx.config());
         VirtualEconomyService old = service;
-        VirtualEconomyService replacement = new VirtualEconomyService(newSettings, store);
+        VirtualEconomyService replacement = new VirtualEconomyService(newSettings, store, ctx.messages());
         replacement.setEnabled(true);
         registry.install(replacement);
         if (old != null) {

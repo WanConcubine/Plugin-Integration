@@ -42,7 +42,7 @@ public final class PiMod {
 
     private void onRegisterCommands(RegisterCommandsEvent event) {
         PiCommands.register(event.getDispatcher(), modules, services);
-        HelpCommands.register(event.getDispatcher(), config.moduleConfig("commands"));
+        HelpCommands.register(event.getDispatcher(), config.moduleConfig("commands"), services.messages);
     }
 
     private void onServerStarted(ServerStartedEvent event) {

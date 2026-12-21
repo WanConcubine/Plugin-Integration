@@ -30,11 +30,11 @@ public final class PlaceholderCommands {
 
     private static int list(ModuleContext ctx, PlaceholdersModule module, CommandSourceStack source) {
         if (!module.isEnabled()) {
-            source.sendFailure(Component.literal("placeholders 模块当前不可用"));
+            source.sendFailure(Component.literal(ctx.messages().getColored("common.module_unavailable", "placeholders")));
             return 0;
         }
         var keys = ctx.placeholders().keys();
-        source.sendSuccess(() -> Component.literal("已注册占位符 (" + keys.size() + ")："), false);
+        source.sendSuccess(() -> Component.literal(ctx.messages().getColored("placeholders.registered", keys.size())), false);
         for (String key : keys) {
             String display = "%" + key.replace(':', '_') + "%";
             source.sendSuccess(() -> Component.literal(display), false);
@@ -48,14 +48,14 @@ public final class PlaceholderCommands {
                              String template,
                              String playerName) {
         if (!module.isEnabled()) {
-            source.sendFailure(Component.literal("placeholders 模块当前不可用"));
+            source.sendFailure(Component.literal(ctx.messages().getColored("common.module_unavailable", "placeholders")));
             return 0;
         }
         ServerPlayer player = null;
         if (playerName != null) {
             player = source.getServer().getPlayerList().getPlayerByName(playerName);
             if (player == null) {
-                source.sendFailure(Component.literal("玩家不在线: " + playerName));
+                source.sendFailure(Component.literal(ctx.messages().getColored("common.player_offline", playerName)));
                 return 0;
             }
         }

@@ -147,8 +147,8 @@ public final class CommandsUtil {
         return null;
     }
 
-    public static String time(long epochMillis) {
-        return epochMillis <= 0 ? "从未" : TIME.format(Instant.ofEpochMilli(epochMillis));
+    public static String time(long epochMillis, String never) {
+        return epochMillis <= 0 ? never : TIME.format(Instant.ofEpochMilli(epochMillis));
     }
 
     public static String formatSeconds(int seconds) {

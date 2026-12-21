@@ -4,6 +4,7 @@ import dev.pi.api.ErrorCode;
 import dev.pi.api.PiException;
 import dev.pi.api.PiResult;
 import dev.pi.api.economy.EconomyService;
+import dev.pi.api.message.MessageService;
 import dev.pi.api.storage.SchemaMigrations;
 import dev.pi.api.storage.Storage;
 
@@ -16,11 +17,13 @@ import java.util.concurrent.CompletableFuture;
 public final class EconomyStore {
 
     private final Storage.StorageNamespace namespace;
+    private final MessageService messages;
     private final String accounts;
     private final String transactions;
 
-    public EconomyStore(Storage.StorageNamespace namespace) {
+    public EconomyStore(Storage.StorageNamespace namespace, MessageService messages) {
         this.namespace = namespace;
+        this.messages = messages;
         this.accounts = namespace.table("accounts");
         this.transactions = namespace.table("transactions");
     }
@@ -141,13 +144,13 @@ public final class EconomyStore {
                         boolean allowNegative,
                         long maxBalance) {
         if (operation != Operation.DEPOSIT && from == null) {
-            return new Change(EconomyService.Status.ACCOUNT_MISSING, 0, 0, "扣款账户不存在");
+            return new Change(EconomyService.Status.ACCOUNT_MISSING, 0, 0, messages.get("economy.from_missing"));
         }
         if (operation != Operation.WITHDRAW && to == null) {
-            return new Change(EconomyService.Status.ACCOUNT_MISSING, 0, 0, "入账账户不存在");
+            return new Change(EconomyService.Status.ACCOUNT_MISSING, 0, 0, messages.get("economy.to_missing"));
         }
         if (operation == Operation.TRANSFER && from.equals(to)) {
-            return new Change(EconomyService.Status.REJECTED, 0, 0, "不能向自己转账");
+            return new Change(EconomyService.Status.REJECTED, 0, 0, messages.get("economy.self_transfer"));
         }
 
         for (int attempt = 0; attempt < 3; attempt++) {
@@ -160,20 +163,20 @@ public final class EconomyStore {
                 long toBalance = toAccount == null ? 0L : toAccount.balance();
 
                 if (operation != Operation.DEPOSIT && fromAccount == null) {
-                    out[0] = new Change(EconomyService.Status.ACCOUNT_MISSING, 0, toBalance, "账户不存在");
+                    out[0] = new Change(EconomyService.Status.ACCOUNT_MISSING, 0, toBalance, messages.get("economy.account_missing"));
                     return;
                 }
                 if (operation == Operation.WITHDRAW && !allowNegative && fromBalance < amount) {
-                    out[0] = new Change(EconomyService.Status.INSUFFICIENT_FUNDS, fromBalance, 0, "余额不足");
+                    out[0] = new Change(EconomyService.Status.INSUFFICIENT_FUNDS, fromBalance, 0, messages.get("economy.insufficient"));
                     return;
                 }
                 if (operation == Operation.TRANSFER && !allowNegative && fromBalance < amount) {
-                    out[0] = new Change(EconomyService.Status.INSUFFICIENT_FUNDS, fromBalance, toBalance, "余额不足");
+                    out[0] = new Change(EconomyService.Status.INSUFFICIENT_FUNDS, fromBalance, toBalance, messages.get("economy.insufficient"));
                     return;
                 }
                 if (operation != Operation.WITHDRAW) {
                     if (toBalance > maxBalance - amount) {
-                        out[0] = new Change(EconomyService.Status.REJECTED, fromBalance, toBalance, "余额将超过上限");
+                        out[0] = new Change(EconomyService.Status.REJECTED, fromBalance, toBalance, messages.get("economy.max_balance"));
                         return;
                     }
                 }
@@ -183,7 +186,7 @@ public final class EconomyStore {
                 if (operation != Operation.DEPOSIT) {
                     newFrom = fromBalance - amount;
                     if (!allowNegative && newFrom < 0) {
-                        out[0] = new Change(EconomyService.Status.INSUFFICIENT_FUNDS, fromBalance, toBalance, "余额不足");
+                        out[0] = new Change(EconomyService.Status.INSUFFICIENT_FUNDS, fromBalance, toBalance, messages.get("economy.insufficient"));
                         return;
                     }
                     write(tx, from, newFrom, fromAccount.version(), fromName, now);
@@ -210,7 +213,7 @@ public final class EconomyStore {
                         newFrom,
                         newTo,
                         EconomyService.Status.SUCCESS.name());
-                out[0] = new Change(EconomyService.Status.SUCCESS, newFrom, newTo, "成功");
+                out[0] = new Change(EconomyService.Status.SUCCESS, newFrom, newTo, messages.get("economy.success"));
             }).join();
 
             if (result.ok()) {
@@ -219,10 +222,10 @@ public final class EconomyStore {
             boolean conflict = result.error() == ErrorCode.CONFLICT;
             if (!conflict) {
                 return new Change(EconomyService.Status.ERROR, 0, 0,
-                        result.message() == null ? "经济存储失败" : result.message());
+                        result.message() == null ? messages.get("economy.storage_failed") : result.message());
             }
         }
-        return new Change(EconomyService.Status.ERROR, 0, 0, "经济存储并发冲突，请重试");
+        return new Change(EconomyService.Status.ERROR, 0, 0, messages.get("economy.storage_conflict"));
     }
 
     private Account read(Storage.Transaction tx, UUID account) {

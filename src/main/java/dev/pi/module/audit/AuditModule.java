@@ -19,6 +19,7 @@ public final class AuditModule implements PiModule {
     private final ConcurrentLinkedQueue<AuditEntry> queue = new ConcurrentLinkedQueue<>();
     private final AtomicBoolean autoPurgeRunning = new AtomicBoolean();
 
+    private volatile ModuleContext ctx;
     private volatile AuditStore store;
     private volatile Scheduler scheduler;
     private volatile AuditListener listener;
@@ -41,8 +42,13 @@ public final class AuditModule implements PiModule {
         return "audit";
     }
 
+    public dev.pi.api.message.MessageService messages() {
+        return ctx.messages();
+    }
+
     @Override
     public void onRegister(ModuleContext ctx) {
+        this.ctx = ctx;
         this.store = new AuditStore(ctx.storage().namespace("audit"));
         this.scheduler = ctx.scheduler();
         ctx.commands().registerSubcommand(this, "pi", AuditCommands.build(this));
@@ -50,6 +56,7 @@ public final class AuditModule implements PiModule {
 
     @Override
     public void onEnable(ModuleContext ctx) {
+        this.ctx = ctx;
         logBlocks = ctx.config().getBoolean("log.blocks", true);
         logContainers = ctx.config().getBoolean("log.containers", true);
         logCommands = ctx.config().getBoolean("log.commands", true);

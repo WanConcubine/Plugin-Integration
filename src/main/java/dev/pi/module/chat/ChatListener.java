@@ -68,7 +68,8 @@ public final class ChatListener {
             return;
         }
         if (!module.privateEnabled()) {
-            source.sendFailure(net.minecraft.network.chat.Component.literal("私聊功能已禁用"));
+            source.sendFailure(net.minecraft.network.chat.Component.literal(
+                    module.messages().getColored("chat.private.disabled")));
             event.setCanceled(true);
             return;
         }

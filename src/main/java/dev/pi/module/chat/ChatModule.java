@@ -35,6 +35,10 @@ public final class ChatModule implements PiModule {
         return "chat";
     }
 
+    public dev.pi.api.message.MessageService messages() {
+        return ctx.messages();
+    }
+
     @Override
     public void onRegister(ModuleContext ctx) {
         this.ctx = ctx;
@@ -164,7 +168,7 @@ public final class ChatModule implements PiModule {
 
     public boolean sendPrivate(ServerPlayer from, ServerPlayer to, String raw) {
         if (!settings.privateMessageEnabled()) {
-            message(from, "私聊功能已禁用");
+            message(from, msg("chat.private.disabled"));
             return false;
         }
         if (isMuted(from.getUUID())) {
@@ -172,8 +176,8 @@ public final class ChatModule implements PiModule {
             return false;
         }
         String message = raw.replace('§', '&').replace('\n', ' ');
-        message(from, color("&7[我 -> &f" + nickname(to) + "&7] &f" + message));
-        message(to, color("&7[&f" + nickname(from) + " &7-> 我&7] &f" + message));
+        message(from, msg("chat.private.to", nickname(to), message));
+        message(to, msg("chat.private.from", nickname(from), message));
         replies.put(from.getUUID(), to.getUUID());
         replies.put(to.getUUID(), from.getUUID());
         return true;
@@ -195,28 +199,28 @@ public final class ChatModule implements PiModule {
 
     public boolean setNickname(ServerPlayer player, String raw) {
         if (!settings.nicknameEnabled()) {
-            message(player, "昵称功能已禁用");
+            message(player, msg("chat.nickname.disabled"));
             return false;
         }
         String value = raw == null ? "" : raw.trim();
         if (value.equalsIgnoreCase("off") || value.equals("-") || value.isEmpty()) {
             nicknames.remove(player.getUUID());
             persist("chat nickname clear", () -> store.clearNickname(player.getUUID()));
-            message(player, "已清除昵称");
+            message(player, msg("chat.nickname.cleared"));
             return true;
         }
         int max = settings.nicknameMaxLength();
         if (value.length() > max) {
-            message(player, "昵称最长 " + max + " 个字符");
+            message(player, msg("chat.nickname.too_long", max));
             return false;
         }
         if (!Pattern.compile("[\\p{L}\\p{N}_]{1," + max + "}").matcher(value).matches()) {
-            message(player, "昵称只能包含字母、数字、下划线");
+            message(player, msg("chat.nickname.invalid"));
             return false;
         }
         nicknames.put(player.getUUID(), value);
         persist("chat nickname save", () -> store.setNickname(player.getUUID(), value));
-        message(player, "昵称已设为: " + value);
+        message(player, msg("chat.nickname.set", value));
         return true;
     }
 
@@ -245,6 +249,11 @@ public final class ChatModule implements PiModule {
         return true;
     }
 
+    private String msg(String key, Object... args) {
+        ModuleContext current = ctx;
+        return current == null ? key : current.messages().getColored(key, args);
+    }
+
     private void persist(String description, Supplier<CompletableFuture<Void>> write) {
         ModuleContext current = ctx;
         AsyncWrites.submit(current == null ? null : current.logger(), description, write);
@@ -256,7 +265,7 @@ public final class ChatModule implements PiModule {
             return "";
         }
         if (mute.until() <= 0 || mute.until() == Long.MAX_VALUE) {
-            return "永久";
+            return msg("common.permanent");
         }
         long seconds = Math.max(1, (mute.until() - System.currentTimeMillis()) / 1000);
         return duration(seconds);
@@ -265,8 +274,8 @@ public final class ChatModule implements PiModule {
     public void notifyMuted(ServerPlayer player) {
         ChatStore.Mute mute = mutes.get(player.getUUID());
         String reason = mute == null || mute.reason() == null || mute.reason().isBlank()
-                ? "" : "（原因：" + mute.reason() + "）";
-        message(player, "你已被禁言，剩余 " + muteRemaining(player.getUUID()) + reason);
+                ? "" : msg("chat.mute.reason_suffix", mute.reason());
+        message(player, msg("chat.mute.notify", muteRemaining(player.getUUID()), reason));
     }
 
     public String nickname(ServerPlayer player) {
@@ -278,7 +287,7 @@ public final class ChatModule implements PiModule {
 
     public static String duration(long seconds) {
         if (seconds <= 0) {
-            return "永久";
+            return "0s";
         }
         long days = seconds / 86_400;
         long hours = (seconds % 86_400) / 3_600;

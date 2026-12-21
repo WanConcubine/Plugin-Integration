@@ -31,6 +31,10 @@ public final class ClaimsModule implements PiModule {
         return "claims";
     }
 
+    public dev.pi.api.message.MessageService messages() {
+        return ctx.messages();
+    }
+
     @Override
     public void onRegister(ModuleContext ctx) {
         this.ctx = ctx;
@@ -94,44 +98,49 @@ public final class ClaimsModule implements PiModule {
 
     public Outcome createClaim(ServerPlayer player) {
         if (!enabled || service == null) {
-            return new Outcome(false, "claims 模块当前不可用");
+            return new Outcome(false, msg("common.module_unavailable", "claims"));
         }
         ChunkPos chunk = player.chunkPosition();
         String world = player.serverLevel().dimension().location().toString();
         if (service.claim(world, chunk.x, chunk.z).isPresent()) {
-            return new Outcome(false, "该区块已被圈占");
+            return new Outcome(false, msg("claims.already_claimed"));
         }
         if (service.count(player.getUUID()) >= settings.maxClaims()) {
-            return new Outcome(false, "领地数量已达上限: " + settings.maxClaims());
+            return new Outcome(false, msg("claims.limit_reached", settings.maxClaims()));
         }
         long cost = settings.claimCost();
         boolean charged = false;
         if (cost > 0) {
             if (ctx == null || !ctx.economy().isAvailable()) {
-                return new Outcome(false, "服务器收取圈地费用，但经济模块不可用");
+                return new Outcome(false, msg("claims.economy_unavailable"));
             }
             EconomyService.EconomyResult result = ctx.economy().withdraw(
                     player.getUUID(), cost, "claim", world + ":" + chunk.x + ":" + chunk.z);
             if (result.status() != EconomyService.Status.SUCCESS) {
-                return new Outcome(false, "圈地费用不足: " + formatMoney(cost));
+                return new Outcome(false, msg("claims.cost_insufficient", formatMoney(cost)));
             }
             charged = true;
         }
         ClaimsService.CreateResult result = service.create(
                 player.getUUID(), world, chunk.x, chunk.z);
         if (result == ClaimsService.CreateResult.SUCCESS) {
-            return new Outcome(true, "已圈占区块 " + chunk.x + ", " + chunk.z
-                    + (cost > 0 ? "，花费 " + formatMoney(cost) : ""));
+            return new Outcome(true, msg("claims.created", chunk.x, chunk.z,
+                    cost > 0 ? msg("claims.created_with_cost", formatMoney(cost)) : ""));
         }
         if (charged) {
             ctx.economy().deposit(player.getUUID(), cost, "claim:refund",
                     world + ":" + chunk.x + ":" + chunk.z);
         }
         return switch (result) {
-            case ALREADY_CLAIMED -> new Outcome(false, "该区块已被圈占");
-            case LIMIT_REACHED -> new Outcome(false, "领地数量已达上限: " + settings.maxClaims());
-            default -> new Outcome(false, "圈地失败，请稍后重试");
+            case ALREADY_CLAIMED -> new Outcome(false, msg("claims.already_claimed"));
+            case LIMIT_REACHED -> new Outcome(false, msg("claims.limit_reached", settings.maxClaims()));
+            default -> new Outcome(false, msg("claims.create_failed"));
         };
+    }
+
+    private String msg(String key, Object... args) {
+        ModuleContext current = ctx;
+        return current == null ? key : current.messages().getColored(key, args);
     }
 
     public String formatMoney(long amount) {

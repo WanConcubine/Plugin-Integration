@@ -26,6 +26,10 @@ public final class WorldsModule implements PiModule {
         return "worlds";
     }
 
+    public dev.pi.api.message.MessageService messages() {
+        return ctx.messages();
+    }
+
     @Override
     public void onRegister(ModuleContext ctx) {
         this.ctx = ctx;

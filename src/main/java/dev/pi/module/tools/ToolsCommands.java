@@ -87,12 +87,12 @@ public final class ToolsCommands {
         }
         ServerPlayer player = source.getPlayer();
         if (player == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         ToolsSettings.KitDefinition kit = module.settings().kits().get(rawName.toLowerCase());
         if (kit == null) {
-            fail(source, "没有这个礼包: " + rawName);
+            fail(source, module.messages().getColored("tools.kits.no_kit", rawName));
             return 0;
         }
         return module.claimKit(player, kit) ? 1 : 0;
@@ -101,7 +101,7 @@ public final class ToolsCommands {
     private static int motd(ToolsModule module, CommandSourceStack source) {
         success(source, "MOTD line1: " + module.motdLine1());
         success(source, "MOTD line2: " + module.motdLine2());
-        success(source, "使用 /pi tools motd set \"<line1>\" [\"<line2>\"] 修改（含空格需引号）");
+        success(source, module.messages().getColored("tools.motd.usage"));
         return 1;
     }
 
@@ -110,12 +110,13 @@ public final class ToolsCommands {
             return 0;
         }
         module.setMotd(line1, line2);
-        success(source, "MOTD 已更新并写入 tools.yml");
+        success(source, module.messages().getColored("tools.motd.updated"));
         return 1;
     }
 
     private static int maintenanceShow(ToolsModule module, CommandSourceStack source) {
-        success(source, "维护模式: " + (module.maintenance() ? "开启" : "关闭"));
+        success(source, module.messages().getColored("tools.maintenance.show",
+                module.messages().getColored(module.maintenance() ? "tools.state.on" : "tools.state.off")));
         return 1;
     }
 
@@ -124,7 +125,7 @@ public final class ToolsCommands {
             return 0;
         }
         module.setMaintenance(enabled);
-        success(source, "维护模式已" + (enabled ? "开启（非 OP 登录会被踢出）" : "关闭"));
+        success(source, module.messages().getColored(enabled ? "tools.maintenance.set_on" : "tools.maintenance.set_off"));
         return 1;
     }
 
@@ -134,12 +135,12 @@ public final class ToolsCommands {
         }
         ServerPlayer viewer = source.getPlayer();
         if (viewer == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         ServerPlayer target = source.getServer().getPlayerList().getPlayerByName(targetName);
         if (target == null) {
-            fail(source, "玩家不在线: " + targetName);
+            fail(source, module.messages().getColored("common.player_offline", targetName));
             return 0;
         }
         return module.openInvsee(viewer, target) ? 1 : 0;
@@ -151,12 +152,12 @@ public final class ToolsCommands {
         }
         ServerPlayer viewer = source.getPlayer();
         if (viewer == null) {
-            fail(source, "该命令需要玩家执行");
+            fail(source, module.messages().getColored("common.player_only"));
             return 0;
         }
         ServerPlayer target = source.getServer().getPlayerList().getPlayerByName(targetName);
         if (target == null) {
-            fail(source, "玩家不在线: " + targetName);
+            fail(source, module.messages().getColored("common.player_offline", targetName));
             return 0;
         }
         return module.openEnderchest(viewer, target) ? 1 : 0;
@@ -167,15 +168,17 @@ public final class ToolsCommands {
             return 0;
         }
         if (module.settings().kits().isEmpty()) {
-            success(source, "没有配置礼包");
+            success(source, module.messages().getColored("tools.kits.none"));
             return 1;
         }
         for (ToolsSettings.KitDefinition kit : module.settings().kits().values()) {
-            String cooldown = kit.cooldownSeconds() <= 0 ? "无" : ToolsModule.duration(kit.cooldownSeconds());
+            String cooldown = kit.cooldownSeconds() <= 0
+                    ? module.messages().getColored("tools.kits.cooldown.none")
+                    : ToolsModule.duration(kit.cooldownSeconds());
             String permission = kit.permission() == null || kit.permission().isBlank()
-                    ? "无" : kit.permission();
-            success(source, kit.name() + "  冷却=" + cooldown + "  权限=" + permission
-                    + "  物品=" + kit.items().size());
+                    ? module.messages().getColored("tools.kits.cooldown.none") : kit.permission();
+            success(source, module.messages().getColored("tools.kits.list_entry",
+                    kit.name(), cooldown, permission, kit.items().size()));
         }
         return 1;
     }
@@ -186,7 +189,7 @@ public final class ToolsCommands {
         }
         ToolsSettings.KitDefinition kit = module.settings().kits().get(rawKit.toLowerCase());
         if (kit == null) {
-            fail(source, "没有这个礼包: " + rawKit);
+            fail(source, module.messages().getColored("tools.kits.no_kit", rawKit));
             return 0;
         }
         ServerPlayer target;
@@ -196,7 +199,9 @@ public final class ToolsCommands {
             target = source.getServer().getPlayerList().getPlayerByName(targetName);
         }
         if (target == null) {
-            fail(source, targetName == null ? "该命令需要玩家执行或指定目标" : "玩家不在线: " + targetName);
+            fail(source, targetName == null
+                ? module.messages().getColored("tools.player_only_or_target")
+                : module.messages().getColored("common.player_offline", targetName));
             return 0;
         }
         return module.adminGive(target, kit) ? 1 : 0;
@@ -208,13 +213,13 @@ public final class ToolsCommands {
         }
         List<dev.pi.api.economy.EconomyService.BalanceEntry> entries = module.economyTop(100);
         if (entries.isEmpty()) {
-            fail(source, "经济模块不可用或暂无数据");
+            fail(source, module.messages().getColored("tools.economy_top.unavailable"));
             return 0;
         }
         int pageSize = module.settings().leaderboardPageSize();
         int pages = Math.max(1, (entries.size() + pageSize - 1) / pageSize);
         int current = Math.max(1, Math.min(page, pages));
-        success(source, "经济排行 (第 " + current + "/" + pages + " 页)");
+        success(source, module.messages().getColored("tools.economy_top.header", current, pages));
         int start = (current - 1) * pageSize;
         int end = Math.min(entries.size(), start + pageSize);
         for (int index = start; index < end; index++) {
@@ -228,19 +233,19 @@ public final class ToolsCommands {
     private static int claimTop(ToolsModule module, CommandSourceStack source, int page) {
         List<dev.pi.api.claim.ClaimProvider.ClaimCount> entries = module.claimTop(100);
         if (entries.isEmpty()) {
-            fail(source, "claims 模块不可用或暂无数据");
+            fail(source, module.messages().getColored("tools.claims_top.unavailable"));
             return 0;
         }
         int pageSize = module.settings().leaderboardPageSize();
         int pages = Math.max(1, (entries.size() + pageSize - 1) / pageSize);
         int current = Math.max(1, Math.min(page, pages));
-        success(source, "领地排行 (第 " + current + "/" + pages + " 页)");
+        success(source, module.messages().getColored("tools.claims_top.header", current, pages));
         int start = (current - 1) * pageSize;
         int end = Math.min(entries.size(), start + pageSize);
         for (int index = start; index < end; index++) {
             var entry = entries.get(index);
-            success(source, String.format("%d. %s  %d 块", index + 1, ownerName(source, entry.owner()),
-                    entry.claims()));
+            success(source, module.messages().getColored("tools.claims_top.line",
+                    index + 1, ownerName(source, entry.owner()), entry.claims()));
         }
         return 1;
     }
@@ -258,7 +263,7 @@ public final class ToolsCommands {
 
     private static boolean enabled(ToolsModule module, CommandSourceStack source) {
         if (!module.isEnabled()) {
-            fail(source, "tools 模块当前不可用");
+            fail(source, module.messages().getColored("common.module_unavailable", "tools"));
             return false;
         }
         return true;

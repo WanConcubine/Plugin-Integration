@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class CommandsModule implements PiModule {
 
+    private volatile ModuleContext ctx;
     private volatile CommandsSettings settings;
     private volatile CommandsStore store;
     private volatile TeleportService teleport;
@@ -28,11 +29,16 @@ public final class CommandsModule implements PiModule {
         return "commands";
     }
 
+    public dev.pi.api.message.MessageService messages() {
+        return ctx.messages();
+    }
+
     @Override
     public void onRegister(ModuleContext ctx) {
+        this.ctx = ctx;
         this.settings = CommandsSettings.from(ctx.config());
         this.store = new CommandsStore(ctx.storage().namespace("commands"), ctx.logger());
-        this.teleport = new TeleportService(settings, store, ctx.scheduler(), this);
+        this.teleport = new TeleportService(settings, store, ctx.scheduler(), this, ctx.messages());
         for (var command : CommandsCommands.build(this)) {
             ctx.commands().register(this, command, Set.of());
         }
@@ -40,8 +46,9 @@ public final class CommandsModule implements PiModule {
 
     @Override
     public void onEnable(ModuleContext ctx) {
+        this.ctx = ctx;
         this.settings = CommandsSettings.from(ctx.config());
-        this.teleport = new TeleportService(settings, store, ctx.scheduler(), this);
+        this.teleport = new TeleportService(settings, store, ctx.scheduler(), this, ctx.messages());
         this.ready = store.init().exceptionally(error -> {
             ctx.logger().error("commands storage init failed", error);
             return null;
@@ -58,7 +65,7 @@ public final class CommandsModule implements PiModule {
         if (teleport != null) {
             teleport.cancelAll();
         }
-        this.teleport = new TeleportService(settings, store, ctx.scheduler(), this);
+        this.teleport = new TeleportService(settings, store, ctx.scheduler(), this, ctx.messages());
         ctx.logger().info("commands config reloaded (homes={}, warps={}, tpa={}, rtp={})",
                 settings.homesEnabled(), settings.warpsEnabled(), settings.tpaEnabled(), settings.rtpEnabled());
     }
@@ -79,41 +86,40 @@ public final class CommandsModule implements PiModule {
 
     public void requestTpa(ServerPlayer from, ServerPlayer to, boolean here) {
         if (!settings.tpaEnabled()) {
-            message(from, "传送请求功能已禁用");
+            message(from, msg("commands.tpa.disabled"));
             return;
         }
         if (tpaDisabled.contains(to.getUUID())) {
-            message(from, to.getGameProfile().getName() + " 已关闭传送请求");
+            message(from, msg("commands.tpa.target_disabled", to.getGameProfile().getName()));
             return;
         }
         tpaRequests.put(to.getUUID(), new TpaRequest(from.getUUID(), to.getUUID(),
                 from.getGameProfile().getName(), here,
                 System.currentTimeMillis() + settings.tpaTimeout() * 1000L));
-        message(from, "已向 " + to.getGameProfile().getName() + " 发送传送请求");
-        message(to, from.getGameProfile().getName()
-                + (here ? " 请求你传送到他/她那里" : " 请求传送到你这里")
-                + "；使用 /tpaccept 或 /tpdeny");
+        message(from, msg("commands.tpa.sent", to.getGameProfile().getName()));
+        message(to, msg(here ? "commands.tpa.request_here" : "commands.tpa.request_there",
+                from.getGameProfile().getName()));
     }
 
     public void acceptTpa(ServerPlayer target, String expectedFrom) {
         TpaRequest request = tpaRequests.get(target.getUUID());
         if (request == null) {
-            message(target, "没有待处理的传送请求");
+            message(target, msg("commands.tpa.none_pending"));
             return;
         }
         if (request.expiresAt() < System.currentTimeMillis()) {
             tpaRequests.remove(target.getUUID());
-            message(target, "传送请求已过期");
+            message(target, msg("commands.tpa.expired"));
             return;
         }
         ServerPlayer from = target.getServer().getPlayerList().getPlayer(request.from());
         if (from == null) {
             tpaRequests.remove(target.getUUID());
-            message(target, "请求者已离线");
+            message(target, msg("commands.tpa.requester_offline"));
             return;
         }
         if (expectedFrom != null && !from.getGameProfile().getName().equalsIgnoreCase(expectedFrom)) {
-            message(target, "没有来自 " + expectedFrom + " 的请求");
+            message(target, msg("commands.tpa.no_request_from", expectedFrom));
             return;
         }
         tpaRequests.remove(target.getUUID());
@@ -121,8 +127,8 @@ public final class CommandsModule implements PiModule {
         ServerPlayer destination = request.here() ? from : target;
         if (!settings.tpaCrossWorld() && !destination.serverLevel().dimension()
                 .equals(mover.serverLevel().dimension())) {
-            message(target, "跨世界传送已禁用");
-            message(from, "跨世界传送已禁用");
+            message(target, msg("commands.tpa.cross_world_disabled"));
+            message(from, msg("commands.tpa.cross_world_disabled"));
             return;
         }
         boolean started = teleport.request(mover, destination.serverLevel(),
@@ -130,30 +136,30 @@ public final class CommandsModule implements PiModule {
                 destination.getYRot(), destination.getXRot(),
                 "tpa", settings.tpaWarmup(), settings.tpaCooldown(), true);
         if (!started) {
-            message(target, "传送未能开始（可能在冷却中）");
+            message(target, msg("commands.tpa.cannot_start"));
             return;
         }
-        message(target, "已接受传送请求");
+        message(target, msg("commands.tpa.accepted"));
     }
 
     public void denyTpa(ServerPlayer target, String expectedFrom) {
         TpaRequest request = tpaRequests.get(target.getUUID());
         if (request == null) {
-            message(target, "没有待处理的传送请求");
+            message(target, msg("commands.tpa.none_pending"));
             return;
         }
         if (expectedFrom != null) {
             ServerPlayer from = target.getServer().getPlayerList().getPlayer(request.from());
             if (from == null || !from.getGameProfile().getName().equalsIgnoreCase(expectedFrom)) {
-                message(target, "没有来自 " + expectedFrom + " 的请求");
+                message(target, msg("commands.tpa.no_request_from", expectedFrom));
                 return;
             }
         }
         tpaRequests.remove(target.getUUID());
-        message(target, "已拒绝传送请求");
+        message(target, msg("commands.tpa.denied"));
         ServerPlayer from = target.getServer().getPlayerList().getPlayer(request.from());
         if (from != null) {
-            message(from, target.getGameProfile().getName() + " 拒绝了你的传送请求");
+            message(from, msg("commands.tpa.deny_notified", target.getGameProfile().getName()));
         }
     }
 
@@ -166,23 +172,23 @@ public final class CommandsModule implements PiModule {
     public boolean toggleTpa(ServerPlayer player) {
         UUID id = player.getUUID();
         if (tpaDisabled.remove(id)) {
-            message(player, "已开启传送请求");
+            message(player, msg("commands.tpa.toggle_on"));
             return true;
         }
         tpaDisabled.add(id);
         tpaRequests.remove(id);
-        message(player, "已关闭传送请求");
+        message(player, msg("commands.tpa.toggle_off"));
         return false;
     }
 
     public boolean toggleAfk(ServerPlayer player) {
         UUID id = player.getUUID();
         if (afk.remove(id)) {
-            message(player, "已取消暂离");
+            message(player, msg("commands.afk.off"));
             return false;
         }
         afk.add(id);
-        message(player, "已进入暂离");
+        message(player, msg("commands.afk.on"));
         return true;
     }
 
@@ -209,6 +215,10 @@ public final class CommandsModule implements PiModule {
 
     public CompletableFuture<Void> ready() {
         return ready;
+    }
+
+    private String msg(String key, Object... args) {
+        return messages().getColored(key, args);
     }
 
     private static void message(ServerPlayer player, String text) {

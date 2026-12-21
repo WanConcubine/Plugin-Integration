@@ -46,6 +46,10 @@ public final class ToolsModule implements PiModule {
         return "tools";
     }
 
+    public dev.pi.api.message.MessageService messages() {
+        return ctx.messages();
+    }
+
     @Override
     public void onRegister(ModuleContext ctx) {
         this.ctx = ctx;
@@ -136,35 +140,35 @@ public final class ToolsModule implements PiModule {
 
     public boolean claimKit(ServerPlayer player, ToolsSettings.KitDefinition kit) {
         if (!settings.kitsEnabled()) {
-            message(player, "礼包功能已禁用");
+            message(player, msg("tools.kits.disabled"));
             return false;
         }
         if (!hasKitPermission(player, kit)) {
-            message(player, "你没有权限领取该礼包");
+            message(player, msg("tools.kits.no_permission"));
             return false;
         }
         if (kit.autoGive()) {
             String key = ToolsStore.key(player.getUUID().toString(), kit.name());
             if (autoClaimed.contains(key)) {
-                message(player, "该礼包仅自动发放一次，你已领取过");
+                message(player, msg("tools.kits.once_claimed"));
                 return false;
             }
             int given = grantAutoKit(player, kit);
             if (given <= 0) {
-                message(player, "礼包配置无效或物品无法发放");
+                message(player, msg("tools.kits.invalid"));
                 return false;
             }
-            message(player, "已领取礼包 " + kit.name() + "（" + given + " 件）");
+            message(player, msg("tools.kits.claimed", kit.name(), given));
             return true;
         }
         long remaining = cooldownRemaining(player.getUUID(), kit);
         if (remaining > 0) {
-            message(player, "该礼包冷却中，剩余 " + duration(remaining));
+            message(player, msg("tools.kits.cooldown", duration(remaining)));
             return false;
         }
         int given = giveItems(player, kit);
         if (given <= 0) {
-            message(player, "礼包配置无效或物品无法发放");
+            message(player, msg("tools.kits.invalid"));
             return false;
         }
         long until = kit.cooldownSeconds() <= 0 ? 0
@@ -173,7 +177,7 @@ public final class ToolsModule implements PiModule {
             cooldowns.put(ToolsStore.key(player.getUUID().toString(), kit.name()), until);
             persistCooldown(player.getUUID(), kit.name(), until);
         }
-        message(player, "已领取礼包 " + kit.name() + "（" + given + " 件）");
+        message(player, msg("tools.kits.claimed", kit.name(), given));
         return true;
     }
 
@@ -193,7 +197,7 @@ public final class ToolsModule implements PiModule {
             if (given <= 0) {
                 continue;
             }
-            message(player, "已自动发放新手礼包 " + kit.name() + "（" + given + " 件）");
+            message(player, msg("tools.kits.auto_granted", kit.name(), given));
         }
     }
 
@@ -233,7 +237,7 @@ public final class ToolsModule implements PiModule {
         if (given <= 0) {
             return false;
         }
-        message(player, "已获得礼包 " + kit.name() + "（" + given + " 件）");
+        message(player, msg("tools.kits.admin_given", kit.name(), given));
         return true;
     }
 
@@ -290,7 +294,7 @@ public final class ToolsModule implements PiModule {
 
     public boolean openInvsee(ServerPlayer viewer, ServerPlayer target) {
         if (!settings.invseeEnabled()) {
-            message(viewer, "查看背包功能已禁用");
+            message(viewer, msg("tools.invsee.disabled"));
             return false;
         }
         viewer.closeContainer();
@@ -298,13 +302,13 @@ public final class ToolsModule implements PiModule {
         viewer.openMenu(new SimpleMenuProvider(
                 (id, inventory, player) -> new ToolsChestMenu(MenuType.GENERIC_9x5, id, inventory,
                         container, 5, settings.invseeEditable(), 36),
-                Component.literal(color("查看 " + target.getGameProfile().getName() + " 的背包"))));
+                Component.literal(msg("tools.invsee.title", target.getGameProfile().getName()))));
         return true;
     }
 
     public boolean openEnderchest(ServerPlayer viewer, ServerPlayer target) {
         if (!settings.enderchestEnabled()) {
-            message(viewer, "查看末影箱功能已禁用");
+            message(viewer, msg("tools.enderchest.disabled"));
             return false;
         }
         viewer.closeContainer();
@@ -312,7 +316,7 @@ public final class ToolsModule implements PiModule {
         viewer.openMenu(new SimpleMenuProvider(
                 (id, inventory, player) -> new ToolsChestMenu(MenuType.GENERIC_9x3, id, inventory,
                         container, 3, settings.enderchestEditable(), 27),
-                Component.literal(color("查看 " + target.getGameProfile().getName() + " 的末影箱"))));
+                Component.literal(msg("tools.enderchest.title", target.getGameProfile().getName()))));
         return true;
     }
 
@@ -386,6 +390,11 @@ public final class ToolsModule implements PiModule {
             builder.append(secs).append("s");
         }
         return builder.toString();
+    }
+
+    private String msg(String key, Object... args) {
+        ModuleContext current = ctx;
+        return current == null ? key : current.messages().getColored(key, args);
     }
 
     private static String color(String raw) {
