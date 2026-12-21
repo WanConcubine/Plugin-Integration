@@ -308,6 +308,7 @@ groups:
 **实现状态（2026-12-05 v1）**
 
 - 已实现：公共聊天格式（`%prefix%` / `%suffix%` / `%nickname%` / `%message%` + placeholders）、`PiChatFormatEvent`、昵称 `/nick`（持久化，支持清除）、禁言 `/pi chat mute|unmute`（持久化、默认时长、永久、过期清理）、`/reply` + 原版 `/msg` 回复追踪、进服/退服消息、TAB 存在时 `format=off`。
+- 2026-12-21：格式开启时取消 `ServerChatEvent` 并广播完整格式化行（系统消息），避免原版聊天类型再加 `<玩家名>` 冗余前缀；服务端日志仍记录 `<name> message`。
 - 禁言同时作用于公共聊天、`/me` 与 `/msg` / `/tell` / `/w`（通过 `CommandEvent` 拦截）；`/msg` 本身保持原版，不重复注册。
 - 前缀/后缀通过 `PermissionService` 读取；2026-12-21 起由 `permissions.yml` 内置显示组（OP 红名/普通绿名/称号）或 LuckPerms 提供，缺失 LuckPerms 时内置组仍生效。
 - 2026-12-20：昵称 / 禁言写回改为 `AsyncWrites` 异步落盘（内存先记、失败重试 3 次并记 ERROR）；登出清理回状态。

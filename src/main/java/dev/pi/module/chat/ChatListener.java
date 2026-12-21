@@ -32,10 +32,9 @@ public final class ChatListener {
             return;
         }
         var formatted = module.formatChat(player, event.getRawText());
-        if (formatted == null) {
-            event.setCanceled(true);
-        } else {
-            event.setMessage(formatted);
+        event.setCanceled(true);
+        if (formatted != null) {
+            module.broadcastFormatted(player, formatted, event.getRawText());
         }
     }
 

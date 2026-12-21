@@ -134,6 +134,16 @@ public final class ChatModule implements PiModule {
         broadcastPresence(player, settings.joinMessage());
     }
 
+    public void broadcastFormatted(ServerPlayer player, Component formatted, String raw) {
+        ModuleContext current = ctx;
+        if (current != null) {
+            current.logger().info("<{}> {}", player.getGameProfile().getName(), raw);
+        }
+        if (player.getServer() != null) {
+            player.getServer().getPlayerList().broadcastSystemMessage(formatted, false);
+        }
+    }
+
     public void broadcastQuit(ServerPlayer player) {
         broadcastPresence(player, settings.quitMessage());
     }
